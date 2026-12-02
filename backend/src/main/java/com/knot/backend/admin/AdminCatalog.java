@@ -225,7 +225,7 @@ class AdminCatalog {
         String audioStatus = uploads.findByRecordingId(id)
                 .filter(RecordingAudioUpload::isCompleted)
                 .map(upload -> upload.isPlayable() ? "AVAILABLE" : "NO_AUDIO")
-                .orElse("PREPARING");
+                .orElseGet(() -> pendingAudioStatus(id));
         return new Detail(
                 row,
                 processing.find(
@@ -238,6 +238,20 @@ class AdminCatalog {
                 summary.orElse(null),
                 audioStatus
         );
+    }
+
+    private String pendingAudioStatus(long id) {
+        boolean unavailable = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM recording_audio_finalizations
+                               WHERE recording_id = :id AND status IN ('FAILED','DISCARDED'))
+                """)
+                .param(
+                        "id",
+                        id
+                )
+                .query(Boolean.class)
+                .single();
+        return unavailable ? "NO_AUDIO" : "PREPARING";
     }
 
     RecordingAudioUpload audio(long id) {
