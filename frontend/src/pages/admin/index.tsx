@@ -50,14 +50,16 @@ function Result<T>({
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    setData(undefined);
     setError(undefined);
     load<T>(path, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setData(value);
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorMessage(reason));
+        if (!controller.signal.aborted) {
+          setData(undefined);
+          setError(errorMessage(reason));
+        }
       });
     return () => controller.abort();
   }, [path, attempt]);
@@ -65,7 +67,6 @@ function Result<T>({
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible")
         setAttempt((current) => current + 1);
-      else setData(undefined);
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () =>
@@ -223,10 +224,12 @@ function FilteredList({
 }
 
 function RecordingDetail() {
+  const [audioError, setAudioError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const { id } = useParams();
   if (!id || !/^[1-9]\d*$/.test(id)) return <p>녹음을 찾을 수 없습니다.</p>;
   return (
-    <Result<Detail> key={id} path={"/recordings/" + id}>
+    <Result<Detail> key={id + ":" + retry} path={"/recordings/" + id}>
       {(d) => (
         <>
           <h1>{d.title || "녹음 #" + d.recordingId}</h1>
@@ -265,6 +268,7 @@ function RecordingDetail() {
               <audio
                 aria-label="원본 음성"
                 controls
+                onError={() => setAudioError(true)}
                 preload="none"
                 crossOrigin="use-credentials"
                 src={
@@ -277,6 +281,21 @@ function RecordingDetail() {
               />
             ) : (
               <p>{STATUS[d.audioStatus]}</p>
+            )}
+            {d.audioStatus === "AVAILABLE" && audioError && (
+              <div role="alert">
+                <p>음성을 재생하지 못했습니다.</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setAudioError(false);
+                    setRetry((value) => value + 1);
+                  }}
+                >
+                  권한 확인 후 다시 불러오기
+                </Button>
+              </div>
             )}
           </section>
         </>
