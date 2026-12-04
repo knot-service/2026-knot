@@ -519,10 +519,12 @@ public class SearchLlmClient {
                     "store",
                     false
             );
-            result.put(
-                    "reasoning_effort",
-                    "low"
-            );
+            if ("gpt-6.2-sol".equals(properties.getModel())) {
+                result.put(
+                        "reasoning_effort",
+                        "low"
+                );
+            }
             return result;
         }
         if (!"claude".equals(properties.getProvider())) {
