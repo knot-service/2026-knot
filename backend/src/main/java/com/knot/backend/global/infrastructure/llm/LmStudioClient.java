@@ -70,7 +70,10 @@ public class LmStudioClient implements LlmClient {
         if (openAi()) {
             body.put(
                     "max_completion_tokens",
-                    Math.addExact(options.maxTokens(), 1024)
+                    Math.addExact(
+                            options.maxTokens(),
+                            1024
+                    )
             );
             body.put(
                     "reasoning_effort",
