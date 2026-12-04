@@ -48,7 +48,10 @@ class SearchAnswerRoutingTest {
         );
 
         assertThat(routing.primary()).isPresent();
-        assertThat(routing.primaryOr(original)).isSameAs(routing.primary().orElseThrow());
+        assertThat(routing.primaryOr(original)).isSameAs(
+                routing.primary()
+                        .orElseThrow()
+        );
         assertThat(routing.springAiOr(Optional.of(springAi))).isEmpty();
         assertThat(routing.fallback()).isEmpty();
     }

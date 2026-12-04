@@ -286,9 +286,7 @@ public class SearchAgentConfig {
         }
 
         Optional<SearchSpringAiModel> springAiOr(Optional<SearchSpringAiModel> original) {
-            return primary.isPresent()
-                    ? Optional.empty()
-                    : original;
+            return primary.isPresent() ? Optional.empty() : original;
         }
     }
 }
