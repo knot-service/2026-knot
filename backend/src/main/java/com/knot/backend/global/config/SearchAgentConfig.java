@@ -193,28 +193,46 @@ public class SearchAgentConfig {
             SearchAgentProperties properties,
             ObjectMapper mapper,
             Optional<SearchSpringAiModel> springAi,
-            SearchAgentHttp http,
-            @Value("${knot.search.openai-fallback.enabled:false}") boolean fallbackEnabled,
-            @Value("${knot.search.openai-fallback.api-key:}") String fallbackKey,
-            @Value("${knot.search.openai-fallback.model}") String fallbackModel
+            SearchAnswerRouting routing
     ) {
         return new SearchStreamingAnswerGenerator(
-                llm,
+                routing.primaryOr(llm),
                 history,
                 access,
                 properties,
                 mapper,
-                springAi,
-                openAiFallback(
+                routing.springAiOr(springAi),
+                routing.fallback()
+        );
+    }
+
+    @Bean
+    SearchAnswerRouting searchAnswerRouting(
+            SearchAgentHttp http,
+            @Value("${knot.search.openai-answer.enabled:false}") boolean primaryEnabled,
+            @Value("${knot.search.openai-answer.api-key:}") String primaryKey,
+            @Value("${knot.search.openai-answer.model}") String primaryModel,
+            @Value("${knot.search.openai-fallback.enabled:false}") boolean fallbackEnabled,
+            @Value("${knot.search.openai-fallback.api-key:}") String fallbackKey,
+            @Value("${knot.search.openai-fallback.model}") String fallbackModel
+    ) {
+        return new SearchAnswerRouting(
+                openAiAnswerClient(
                         http,
-                        fallbackEnabled,
+                        primaryEnabled,
+                        primaryKey,
+                        primaryModel
+                ),
+                openAiAnswerClient(
+                        http,
+                        !primaryEnabled && fallbackEnabled,
                         fallbackKey,
                         fallbackModel
                 )
         );
     }
 
-    private Optional<SearchLlmClient> openAiFallback(
+    private Optional<SearchLlmClient> openAiAnswerClient(
             SearchAgentHttp http,
             boolean enabled,
             String key,
@@ -246,23 +264,31 @@ public class SearchAgentConfig {
             SearchToolAccess access,
             SearchAgentProperties properties,
             ObjectMapper mapper,
-            SearchAgentHttp http,
-            @Value("${knot.search.openai-fallback.enabled:false}") boolean fallbackEnabled,
-            @Value("${knot.search.openai-fallback.api-key:}") String fallbackKey,
-            @Value("${knot.search.openai-fallback.model}") String fallbackModel
+            SearchAnswerRouting routing
     ) {
         return new SearchNotionStreamingAnswerGenerator(
-                llm,
+                routing.primaryOr(llm),
                 history,
                 access,
                 properties,
                 mapper,
-                openAiFallback(
-                        http,
-                        fallbackEnabled,
-                        fallbackKey,
-                        fallbackModel
-                )
+                routing.fallback()
         );
+    }
+
+    record SearchAnswerRouting(
+            Optional<SearchLlmClient> primary,
+            Optional<SearchLlmClient> fallback
+    ) {
+
+        SearchLlmClient primaryOr(SearchLlmClient original) {
+            return primary.orElse(original);
+        }
+
+        Optional<SearchSpringAiModel> springAiOr(Optional<SearchSpringAiModel> original) {
+            return primary.isPresent()
+                    ? Optional.empty()
+                    : original;
+        }
     }
 }
