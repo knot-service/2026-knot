@@ -189,7 +189,8 @@ public class SearchLlmClient {
     ) {
         OpenAiSearchTools protocol = new OpenAiSearchTools(new ObjectMapper());
         JsonNode response = http.json(
-                properties.getBaseUrl().resolve("/v1/responses"),
+                properties.getBaseUrl()
+                        .resolve("/v1/responses"),
                 properties.getApiToken(),
                 protocol.request(
                         properties.getModel(),

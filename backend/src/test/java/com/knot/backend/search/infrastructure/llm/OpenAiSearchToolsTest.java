@@ -26,25 +26,85 @@ class OpenAiSearchToolsTest {
                   ]
                 }
                 """));
-        assertThat(assistant.path("tool_calls").get(0).path("id").asString()).isEqualTo("call_1");
+        assertThat(
+                assistant.path("tool_calls")
+                        .get(0)
+                        .path("id")
+                        .asString()
+        ).isEqualTo("call_1");
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> previous = mapper.convertValue(assistant, Map.class);
-        Map<String, Object> toolResult = Map.of("role", "tool", "tool_call_id", "call_1", "content", "found");
-        Map<String, Object> definition = Map.of("type", "function", "function",
-                Map.of("name", "lookup", "parameters", Map.of("type", "object")));
-        JsonNode request = mapper.valueToTree(protocol.request(
-                "gpt-6.2-sol",
-                List.of(previous, toolResult),
-                List.of(definition)
-        ));
+        Map<String, Object> previous = mapper.convertValue(
+                assistant,
+                Map.class
+        );
+        Map<String, Object> toolResult = Map.of(
+                "role",
+                "tool",
+                "tool_call_id",
+                "call_1",
+                "content",
+                "found"
+        );
+        Map<String, Object> definition = Map.of(
+                "type",
+                "function",
+                "function",
+                Map.of(
+                        "name",
+                        "lookup",
+                        "parameters",
+                        Map.of(
+                                "type",
+                                "object"
+                        )
+                )
+        );
+        JsonNode request = mapper.valueToTree(
+                protocol.request(
+                        "gpt-6.2-sol",
+                        List.of(
+                                previous,
+                                toolResult
+                        ),
+                        List.of(definition)
+                )
+        );
 
-        assertThat(request.path("store").asBoolean()).isFalse();
-        assertThat(request.path("tools").get(0).path("name").asString()).isEqualTo("lookup");
-        assertThat(request.path("input").get(0).path("type").asString()).isEqualTo("reasoning");
-        assertThat(request.path("input").get(1).path("call_id").asString()).isEqualTo("call_1");
-        assertThat(request.path("input").get(2).path("type").asString()).isEqualTo("function_call_output");
-        assertThat(request.path("input").get(2).path("call_id").asString()).isEqualTo("call_1");
+        assertThat(
+                request.path("store")
+                        .asBoolean()
+        ).isFalse();
+        assertThat(
+                request.path("tools")
+                        .get(0)
+                        .path("name")
+                        .asString()
+        ).isEqualTo("lookup");
+        assertThat(
+                request.path("input")
+                        .get(0)
+                        .path("type")
+                        .asString()
+        ).isEqualTo("reasoning");
+        assertThat(
+                request.path("input")
+                        .get(1)
+                        .path("call_id")
+                        .asString()
+        ).isEqualTo("call_1");
+        assertThat(
+                request.path("input")
+                        .get(2)
+                        .path("type")
+                        .asString()
+        ).isEqualTo("function_call_output");
+        assertThat(
+                request.path("input")
+                        .get(2)
+                        .path("call_id")
+                        .asString()
+        ).isEqualTo("call_1");
     }
 
     @Test

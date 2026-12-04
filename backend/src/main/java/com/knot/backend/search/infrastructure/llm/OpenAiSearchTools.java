@@ -26,15 +26,29 @@ final class OpenAiSearchTools {
     ) {
         List<Object> input = new ArrayList<>();
         for (Map<String, Object> message : messages) {
-            appendInput(input, message);
+            appendInput(
+                    input,
+                    message
+            );
         }
         return Map.of(
-                "model", model,
-                "store", false,
-                "reasoning", Map.of("effort", "low"),
-                "include", List.of("reasoning.encrypted_content"),
-                "input", input,
-                "tools", tools.stream().map(this::tool).toList()
+                "model",
+                model,
+                "store",
+                false,
+                "reasoning",
+                Map.of(
+                        "effort",
+                        "low"
+                ),
+                "include",
+                List.of("reasoning.encrypted_content"),
+                "input",
+                input,
+                "tools",
+                tools.stream()
+                        .map(this::tool)
+                        .toList()
         );
     }
 
@@ -51,53 +65,98 @@ final class OpenAiSearchTools {
                     || !(message.get("content") instanceof String output)) {
                 throw invalidResponse();
             }
-            input.add(Map.of("type", "function_call_output", "call_id", id, "output", output));
+            input.add(
+                    Map.of(
+                            "type",
+                            "function_call_output",
+                            "call_id",
+                            id,
+                            "output",
+                            output
+                    )
+            );
             return;
         }
-        if (!(message.get("role") instanceof String role)
-                || !(message.get("content") instanceof String content)) {
+        if (!(message.get("role") instanceof String role) || !(message.get("content") instanceof String content)) {
             throw invalidResponse();
         }
-        input.add(Map.of("role", role, "content", content));
+        input.add(
+                Map.of(
+                        "role",
+                        role,
+                        "content",
+                        content
+                )
+        );
     }
 
     private Map<String, Object> tool(Map<String, Object> old) {
         if (!"function".equals(old.get("type")) || !(old.get("function") instanceof Map<?, ?> function)
-                || !(function.get("name") instanceof String name) || !(function.get("parameters") instanceof Map<?, ?> parameters)) {
+                || !(function.get("name") instanceof String name)
+                || !(function.get("parameters") instanceof Map<?, ?> parameters)) {
             throw invalidResponse();
         }
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("type", "function");
-        result.put("name", name);
+        result.put(
+                "type",
+                "function"
+        );
+        result.put(
+                "name",
+                name
+        );
         if (function.get("description") instanceof String description) {
-            result.put("description", description);
+            result.put(
+                    "description",
+                    description
+            );
         }
-        result.put("parameters", parameters);
-        result.put("strict", false);
+        result.put(
+                "parameters",
+                parameters
+        );
+        result.put(
+                "strict",
+                false
+        );
         return result;
     }
 
     JsonNode assistantMessage(JsonNode response) {
         JsonNode output = response.path("output");
-        if (!"completed".equals(response.path("status").asString()) || !output.isArray()) {
+        if (!"completed".equals(
+                response.path("status")
+                        .asString()
+        ) || !output.isArray()) {
             throw invalidResponse();
         }
 
         ObjectNode message = mapper.createObjectNode();
-        message.put("role", "assistant");
+        message.put(
+                "role",
+                "assistant"
+        );
         ArrayNode calls = message.putArray("tool_calls");
         ArrayNode retained = message.putArray(OUTPUT_ITEMS);
         for (JsonNode item : output) {
-            String type = item.path("type").asString();
+            String type = item.path("type")
+                    .asString();
             if ("reasoning".equals(type)) {
-                if (item.path("encrypted_content").isString()) {
+                if (item.path("encrypted_content")
+                        .isString()) {
                     retained.add(item);
                 }
             } else if ("function_call".equals(type)) {
-                addCall(calls, item);
+                addCall(
+                        calls,
+                        item
+                );
                 retained.add(item);
             } else if ("message".equals(type)) {
-                appendText(message, item);
+                appendText(
+                        message,
+                        item
+                );
             } else {
                 throw invalidResponse();
             }
@@ -108,29 +167,63 @@ final class OpenAiSearchTools {
         return message;
     }
 
-    private void appendText(ObjectNode message, JsonNode item) {
+    private void appendText(
+            ObjectNode message,
+            JsonNode item
+    ) {
         for (JsonNode content : item.path("content")) {
-            if ("refusal".equals(content.path("type").asString())) {
+            if ("refusal".equals(
+                    content.path("type")
+                            .asString()
+            )) {
                 throw invalidResponse();
             }
-            if ("output_text".equals(content.path("type").asString())) {
-                message.put("content", message.path("content").asString("") + content.path("text").asString(""));
+            if ("output_text".equals(
+                    content.path("type")
+                            .asString()
+            )) {
+                message.put(
+                        "content",
+                        message.path("content")
+                                .asString("")
+                                + content.path("text")
+                                        .asString("")
+                );
             }
         }
     }
 
-    private void addCall(ArrayNode calls, JsonNode item) {
-        String id = item.path("call_id").asString("");
-        String name = item.path("name").asString("");
-        if (id.isBlank() || name.isBlank() || !item.path("arguments").isString()) {
+    private void addCall(
+            ArrayNode calls,
+            JsonNode item
+    ) {
+        String id = item.path("call_id")
+                .asString("");
+        String name = item.path("name")
+                .asString("");
+        if (id.isBlank() || name.isBlank() || !item.path("arguments")
+                .isString()) {
             throw invalidResponse();
         }
         ObjectNode call = calls.addObject();
-        call.put("id", id);
-        call.put("type", "function");
+        call.put(
+                "id",
+                id
+        );
+        call.put(
+                "type",
+                "function"
+        );
         ObjectNode function = call.putObject("function");
-        function.put("name", name);
-        function.put("arguments", item.path("arguments").asString());
+        function.put(
+                "name",
+                name
+        );
+        function.put(
+                "arguments",
+                item.path("arguments")
+                        .asString()
+        );
     }
 
     private SearchToolException invalidResponse() {

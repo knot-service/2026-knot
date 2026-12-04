@@ -562,11 +562,27 @@ class LmStudioClientTest {
             assertThat(client.complete(request())).isEqualTo("{}");
             assertThat(server.authorization()).isEqualTo("Bearer test-secret");
             JsonNode body = mapper.readTree(server.requestBody());
-            assertThat(body.path("model").asString()).isEqualTo("gpt-6.2-sol");
-            assertThat(body.path("max_completion_tokens").asInt()).isEqualTo(1024);
-            assertThat(body.path("reasoning_effort").asString()).isEqualTo("low");
-            assertThat(body.path("response_format").path("type").asString()).isEqualTo("json_schema");
-            assertThat(body.path("store").asBoolean()).isFalse();
+            assertThat(
+                    body.path("model")
+                            .asString()
+            ).isEqualTo("gpt-6.2-sol");
+            assertThat(
+                    body.path("max_completion_tokens")
+                            .asInt()
+            ).isEqualTo(2048);
+            assertThat(
+                    body.path("reasoning_effort")
+                            .asString()
+            ).isEqualTo("low");
+            assertThat(
+                    body.path("response_format")
+                            .path("type")
+                            .asString()
+            ).isEqualTo("json_schema");
+            assertThat(
+                    body.path("store")
+                            .asBoolean()
+            ).isFalse();
             assertThat(body.has("max_tokens")).isFalse();
             assertThat(body.has("temperature")).isFalse();
             assertThat(body.has("chat_template_kwargs")).isFalse();

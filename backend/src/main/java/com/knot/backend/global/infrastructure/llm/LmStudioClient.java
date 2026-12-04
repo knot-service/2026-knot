@@ -70,7 +70,7 @@ public class LmStudioClient implements LlmClient {
         if (openAi()) {
             body.put(
                     "max_completion_tokens",
-                    options.maxTokens()
+                    Math.addExact(options.maxTokens(), 1024)
             );
             body.put(
                     "reasoning_effort",
@@ -309,8 +309,10 @@ public class LmStudioClient implements LlmClient {
         }
         String type = error.path("type")
                 .asString();
-        if ("context_length_exceeded".equals(error.path("code").asString())
-                || "exceed_context_size_error".equals(type)) {
+        if ("context_length_exceeded".equals(
+                error.path("code")
+                        .asString()
+        ) || "exceed_context_size_error".equals(type)) {
             return true;
         }
         if ("BadRequestError".equals(type) && "input_tokens".equals(
