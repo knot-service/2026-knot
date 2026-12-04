@@ -553,7 +553,7 @@ class LmStudioClientTest {
             properties.setApiToken("test-secret");
             properties.setModel("gpt-6.2-sol");
             properties.validateEnabledConfiguration();
-            LlmStudioClient client = new LmStudioClient(
+            LmStudioClient client = new LmStudioClient(
                     HttpClient.newHttpClient(),
                     mapper,
                     properties
