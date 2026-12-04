@@ -62,7 +62,8 @@ public class LlmProperties {
     private void validateProvider() {
         if (provider == null || !Set.of(
                 "lm-studio",
-                "claude"
+                "claude",
+                "openai"
         )
                 .contains(provider)) {
             throw invalidConfiguration();

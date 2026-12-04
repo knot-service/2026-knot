@@ -50,4 +50,17 @@ public class LlmConfig {
         );
     }
 
+    @Bean
+    @ConditionalOnProperty(prefix = "knot.llm", name = "provider", havingValue = "openai")
+    public LmStudioClient openAiClient(
+            HttpClient llmHttpClient,
+            ObjectMapper mapper,
+            LlmProperties properties
+    ) {
+        return new LmStudioClient(
+                llmHttpClient,
+                mapper,
+                properties
+        );
+    }
 }
