@@ -25,11 +25,28 @@ public class S3RecordingAudioFinalStorage implements RecordingAudioFinalStorage 
     private final String bucket;
     private final String keyPrefix;
 
+    private final MigratedS3Versions versions;
+
     public S3RecordingAudioFinalStorage(
             S3Client client,
             String bucket,
             String keyPrefix
     ) {
+        this(
+                client,
+                bucket,
+                keyPrefix,
+                new MigratedS3Versions()
+        );
+    }
+
+    S3RecordingAudioFinalStorage(
+            S3Client client,
+            String bucket,
+            String keyPrefix,
+            MigratedS3Versions versions
+    ) {
+        this.versions = versions;
         this.client = client;
         this.bucket = bucket;
         this.keyPrefix = java.util.Objects.requireNonNullElse(
@@ -49,7 +66,12 @@ public class S3RecordingAudioFinalStorage implements RecordingAudioFinalStorage 
                     GetObjectRequest.builder()
                             .bucket(bucket)
                             .key(keyPrefix + part.storageKey())
-                            .versionId(part.versionId())
+                            .versionId(
+                                    versions.physical(
+                                            keyPrefix + part.storageKey(),
+                                            part.versionId()
+                                    )
+                            )
                             .checksumMode(ChecksumMode.ENABLED)
                             .build()
             );
@@ -82,11 +104,15 @@ public class S3RecordingAudioFinalStorage implements RecordingAudioFinalStorage 
         }
         long lastByte = firstByte + byteLength - 1;
         try {
+            String objectVersion = versions.physical(
+                    keyPrefix + storageKey,
+                    versionId
+            );
             ResponseInputStream<GetObjectResponse> response = client.getObject(
                     GetObjectRequest.builder()
                             .bucket(bucket)
                             .key(keyPrefix + storageKey)
-                            .versionId(versionId)
+                            .versionId(objectVersion)
                             .range("bytes=" + firstByte + "-" + lastByte)
                             .build()
             );
@@ -103,7 +129,7 @@ public class S3RecordingAudioFinalStorage implements RecordingAudioFinalStorage 
                             lastByte
                     ) || response.response()
                             .versionId() == null
-                    || !versionId.equals(
+                    || !objectVersion.equals(
                             response.response()
                                     .versionId()
                     )) {
@@ -201,7 +227,10 @@ public class S3RecordingAudioFinalStorage implements RecordingAudioFinalStorage 
                     ),
                     response.contentType(),
                     response.checksumSHA256(),
-                    response.versionId()
+                    versions.logical(
+                            keyPrefix + storageKey,
+                            response.versionId()
+                    )
             );
         } catch (S3Exception exception) {
             if (exception.statusCode() == 403 || exception.statusCode() == 401) {

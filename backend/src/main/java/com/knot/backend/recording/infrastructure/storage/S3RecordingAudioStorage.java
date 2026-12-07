@@ -41,6 +41,8 @@ public class S3RecordingAudioStorage implements RecordingAudioStorage {
     private final Duration uploadUrlTtl;
     private final Duration playbackUrlTtl;
 
+    private final MigratedS3Versions versions;
+
     public S3RecordingAudioStorage(
             S3Presigner s3Presigner,
             S3Client s3Client,
@@ -49,6 +51,27 @@ public class S3RecordingAudioStorage implements RecordingAudioStorage {
             Duration uploadUrlTtl,
             Duration playbackUrlTtl
     ) {
+        this(
+                s3Presigner,
+                s3Client,
+                bucket,
+                keyPrefix,
+                uploadUrlTtl,
+                playbackUrlTtl,
+                new MigratedS3Versions()
+        );
+    }
+
+    S3RecordingAudioStorage(
+            S3Presigner s3Presigner,
+            S3Client s3Client,
+            String bucket,
+            String keyPrefix,
+            Duration uploadUrlTtl,
+            Duration playbackUrlTtl,
+            MigratedS3Versions versions
+    ) {
+        this.versions = versions;
         this.s3Presigner = s3Presigner;
         this.s3Client = s3Client;
         this.bucket = bucket;
@@ -111,11 +134,15 @@ public class S3RecordingAudioStorage implements RecordingAudioStorage {
         }
         try {
             String key = keyPrefix + storageKey;
+            String objectVersion = versions.physical(
+                    key,
+                    versionId
+            );
             HeadObjectResponse object = s3Client.headObject(
                     HeadObjectRequest.builder()
                             .bucket(bucket)
                             .key(key)
-                            .versionId(versionId)
+                            .versionId(objectVersion)
                             .build()
             );
             if (object.contentLength() == null || object.contentLength() != contentLength
@@ -129,7 +156,7 @@ public class S3RecordingAudioStorage implements RecordingAudioStorage {
                                     GetObjectRequest.builder()
                                             .bucket(bucket)
                                             .key(key)
-                                            .versionId(versionId)
+                                            .versionId(objectVersion)
                                             .build()
                             )
                             .build()
@@ -179,7 +206,10 @@ public class S3RecordingAudioStorage implements RecordingAudioStorage {
             return StoredAudioObject.of(
                     response.contentLength(),
                     response.contentType(),
-                    response.versionId()
+                    versions.logical(
+                            keyPrefix + storageKey,
+                            response.versionId()
+                    )
             );
         } catch (SdkException exception) {
             if (exception instanceof S3Exception s3Exception && s3Exception.statusCode() == NOT_FOUND_STATUS) {

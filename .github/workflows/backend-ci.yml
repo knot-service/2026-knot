@@ -1,6 +1,7 @@
 name: Backend CI
 
 on:
+  workflow_dispatch:
   pull_request:
 
   push:
@@ -266,3 +267,31 @@ jobs:
             -H "Content-Type: application/json" \
             -d "$PAYLOAD" \
             "$DISCORD_WEBHOOK_URL"
+
+  ai-production:
+    if: github.repository == 'knot-service/2026-knot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/ai-server-ci.yml
+
+  deploy-macmini:
+    if: github.repository == 'knot-service/2026-knot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [verify, ai-production]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: knot-production-macmini
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Publish the verified main commit for the Mac mini
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]; then
+            git push origin "$GITHUB_SHA:refs/heads/production/macmini-verified"
+          else
+            echo "A later main commit has superseded this run."
+          fi
