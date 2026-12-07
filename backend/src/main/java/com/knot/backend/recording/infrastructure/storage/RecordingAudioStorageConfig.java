@@ -16,6 +16,8 @@ import com.knot.backend.recording.domain.model.StoredAudioChunk;
 import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,6 +31,24 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 public class RecordingAudioStorageConfig {
     private static final Duration STORAGE_CALL_TIMEOUT = Duration.ofSeconds(5);
 
+    private final MigratedS3Versions versions;
+
+    RecordingAudioStorageConfig() {
+        this.versions = new MigratedS3Versions();
+    }
+
+    @Autowired
+    RecordingAudioStorageConfig(
+            RecordingAudioStorageProperties properties,
+            @Value("${recording.audio-storage.migrated-versions-file:}") String mappingFile
+    ) {
+        this.versions = MigratedS3Versions.read(
+                mappingFile,
+                properties.bucket(),
+                properties.keyPrefix()
+        );
+    }
+
     @Bean
     public RecordingAudioStorage recordingAudioStorage(RecordingAudioStorageProperties properties) {
         if (!properties.isConfigured()) {
@@ -40,7 +60,8 @@ public class RecordingAudioStorageConfig {
                 properties.bucket(),
                 properties.keyPrefix(),
                 properties.uploadUrlTtl(),
-                properties.playbackUrlTtl()
+                properties.playbackUrlTtl(),
+                versions
         );
     }
 
@@ -72,7 +93,8 @@ public class RecordingAudioStorageConfig {
                 client(properties),
                 properties.bucket(),
                 properties.keyPrefix(),
-                clock
+                clock,
+                versions
         );
     }
 
@@ -107,7 +129,8 @@ public class RecordingAudioStorageConfig {
                         Duration.ofMinutes(2)
                 ),
                 properties.bucket(),
-                properties.keyPrefix()
+                properties.keyPrefix(),
+                versions
         );
     }
 

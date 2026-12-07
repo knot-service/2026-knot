@@ -12,6 +12,8 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -126,6 +129,63 @@ class S3RecordingAudioStorageTest {
                 .doesNotContain("overwritten-version")
                 .contains("X-Amz-Expires=900")
                 .contains("X-Amz-SignedHeaders=host");
+    }
+
+    @Test
+    @DisplayName("이관된 음성은 목적지 버전으로 HEAD와 GET을 서명하고 DB에 저장한 원본 버전은 유지한다")
+    void presignMigratedPlayback(@TempDir Path directory) throws IOException {
+        Path file = directory.resolve("versions.tsv");
+        Files.writeString(
+                file,
+                "bucket\tkey\tsource_version_id\tdestination_version_id\n" + BUCKET
+                        + "\tprod/recordings/7/key\tsource-version\tdestination-version\n"
+        );
+        MigratedS3Versions versions = MigratedS3Versions.read(
+                file.toString(),
+                BUCKET,
+                "prod/"
+        );
+        URI endpoint = URI.create(
+                "http://localhost:" + server.getAddress()
+                        .getPort()
+        );
+        S3RecordingAudioStorage migrated = new S3RecordingAudioStorage(
+                presigner(endpoint),
+                client(endpoint),
+                BUCKET,
+                "prod/",
+                Duration.ofMinutes(15),
+                Duration.ofHours(1),
+                versions
+        );
+        versionId.set("destination-version");
+
+        String url = migrated.presignPlayback(
+                "recordings/7/key",
+                "source-version",
+                "audio/webm",
+                1024
+        )
+                .playbackUrl();
+
+        assertThat(lastQuery.get()).isEqualTo("versionId=destination-version");
+        assertThat(url).contains("versionId=destination-version");
+        assertThat(
+                migrated.findStoredObject("recordings/7/key")
+                        .versionId()
+        ).isEqualTo("source-version");
+        assertThat(
+                versions.physical(
+                        "prod/recordings/8/other",
+                        "source-version"
+                )
+        ).isEqualTo("source-version");
+        assertThat(
+                versions.physical(
+                        "prod/recordings/7/key",
+                        "new-version"
+                )
+        ).isEqualTo("new-version");
     }
 
     @Test

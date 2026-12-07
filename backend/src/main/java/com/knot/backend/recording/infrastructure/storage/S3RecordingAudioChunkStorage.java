@@ -35,6 +35,8 @@ public class S3RecordingAudioChunkStorage implements RecordingAudioChunkStorage 
     private final String keyPrefix;
     private final Clock clock;
 
+    private final MigratedS3Versions versions;
+
     public S3RecordingAudioChunkStorage(
             S3Presigner presigner,
             S3Client client,
@@ -42,6 +44,25 @@ public class S3RecordingAudioChunkStorage implements RecordingAudioChunkStorage 
             String keyPrefix,
             Clock clock
     ) {
+        this(
+                presigner,
+                client,
+                bucket,
+                keyPrefix,
+                clock,
+                new MigratedS3Versions()
+        );
+    }
+
+    S3RecordingAudioChunkStorage(
+            S3Presigner presigner,
+            S3Client client,
+            String bucket,
+            String keyPrefix,
+            Clock clock,
+            MigratedS3Versions versions
+    ) {
+        this.versions = versions;
         this.presigner = presigner;
         this.client = client;
         this.bucket = bucket;
@@ -122,7 +143,10 @@ public class S3RecordingAudioChunkStorage implements RecordingAudioChunkStorage 
                     ),
                     response.contentType(),
                     response.checksumSHA256(),
-                    response.versionId()
+                    versions.logical(
+                            keyPrefix + storageKey,
+                            response.versionId()
+                    )
             );
         } catch (S3Exception exception) {
             if (exception.statusCode() == 403 || exception.statusCode() == 401) {
