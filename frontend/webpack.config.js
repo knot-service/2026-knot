@@ -42,7 +42,7 @@ export default (env, argv) => {
   const productionDevtool = isSentryUploadEnabled ? "hidden-source-map" : false;
 
   return {
-    entry: "./src/index.tsx", // 모듈 진입점
+    entry: "./src/bootstrap.ts", // 모듈 진입점
     devtool: isDev ? "eval-source-map" : productionDevtool,
     output: {
       filename: "bundle.js",

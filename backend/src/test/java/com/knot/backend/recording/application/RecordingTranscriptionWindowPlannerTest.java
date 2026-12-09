@@ -552,7 +552,7 @@ class RecordingTranscriptionWindowPlannerTest {
     }
 
     @Test
-    @DisplayName("2분 구간은 미래 음성 없이 직전 10초만 문맥으로 쓰고 녹음 중에는 모두 용어 디코딩을 요청한다")
+    @DisplayName("녹음 중 2분 구간은 직전 10초를 문맥으로 쓰고 기본 디코딩을 요청한다")
     void plan_success_twoMinuteWindowsWithLookback() {
         // given
         List<RecordingAudioChunk> chunks = chunks(250);
@@ -579,12 +579,12 @@ class RecordingTranscriptionWindowPlannerTest {
         assertThat(windows).extracting(RecordingTranscriptionWindow::getPipelineVersion)
                 .containsOnly("pcm-window-v2-120-10");
         assertThat(windows).extracting(RecordingTranscriptionWindow::getDecodePolicy)
-                .containsOnly(TranscriptionDecodePolicy.WITH_VOCABULARY);
+                .containsOnly(TranscriptionDecodePolicy.DEFAULT_ONLY);
     }
 
     @Test
-    @DisplayName("2분 구간의 종료 계획은 마지막 구간만 기본 디코딩으로 요청한다")
-    void planFinal_success_twoMinuteLastWindowDefaultOnly() {
+    @DisplayName("종료 계획의 모든 2분 구간에 기본 디코딩을 요청한다")
+    void planFinal_success_twoMinuteWindowsUseDefaultPolicy() {
         // given
         List<AudioManifestPart> parts = manifest(chunks(250));
 
@@ -611,11 +611,7 @@ class RecordingTranscriptionWindowPlannerTest {
                         250 * 16_000L
                 );
         assertThat(windows).extracting(RecordingTranscriptionWindow::getDecodePolicy)
-                .containsExactly(
-                        TranscriptionDecodePolicy.WITH_VOCABULARY,
-                        TranscriptionDecodePolicy.WITH_VOCABULARY,
-                        TranscriptionDecodePolicy.DEFAULT_ONLY
-                );
+                .containsOnly(TranscriptionDecodePolicy.DEFAULT_ONLY);
     }
 
     @Test
@@ -643,7 +639,7 @@ class RecordingTranscriptionWindowPlannerTest {
 
         // then
         assertThat(ended.getManifestSha256()).isEqualTo(live.getManifestSha256());
-        assertThat(ended.getDecodePolicy()).isEqualTo(TranscriptionDecodePolicy.DEFAULT_ONLY);
+        assertThat(ended.getDecodePolicy()).isEqualTo(live.getDecodePolicy());
     }
 
     @Test

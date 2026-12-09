@@ -73,14 +73,8 @@ public enum TranscriptionWindowShape {
     /**
      * 2분 구간에서만 정책을 정해 AI에 보낸다. 30초 구간은 null이라 요청 모양이 이전과 같다.
      */
-    public TranscriptionDecodePolicy decodePolicy(boolean lastWindow) {
-        if (!seamAligned) {
-            return null;
-        }
-        if (lastWindow) {
-            return TranscriptionDecodePolicy.DEFAULT_ONLY;
-        }
-        return TranscriptionDecodePolicy.WITH_VOCABULARY;
+    public TranscriptionDecodePolicy decodePolicy() {
+        return seamAligned ? TranscriptionDecodePolicy.DEFAULT_ONLY : null;
     }
 
     public String pipelineVersion() {
