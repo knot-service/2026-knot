@@ -43,7 +43,6 @@ public class RecordingTranscriptionWindowPlanner {
                         coreFrames,
                         contextFrames,
                         contextFrames,
-                        null,
                         null
                 ),
                 orderedChunks,
@@ -51,7 +50,6 @@ public class RecordingTranscriptionWindowPlanner {
         );
     }
 
-    /** 녹음 중에는 마지막 구간을 알 수 없으므로 등록하는 구간은 모두 마지막이 아니다. */
     public List<RecordingTranscriptionWindow> plan(
             long recordingId,
             TranscriptionWindowShape shape,
@@ -125,7 +123,7 @@ public class RecordingTranscriptionWindowPlanner {
                             inputStart,
                             inputEnd,
                             manifestJson,
-                            shape.policy(),
+                            shape.decodePolicy(),
                             UUID.randomUUID(),
                             now
                     )
@@ -150,7 +148,6 @@ public class RecordingTranscriptionWindowPlanner {
                         coreFrames,
                         contextFrames,
                         contextFrames,
-                        null,
                         null
                 ),
                 totalFrames,
@@ -242,7 +239,7 @@ public class RecordingTranscriptionWindowPlanner {
                             inputStart,
                             inputEnd,
                             manifest,
-                            shape.policy(coreEnd == totalFrames),
+                            shape.decodePolicy(),
                             UUID.randomUUID(),
                             now
                     )
@@ -266,7 +263,6 @@ public class RecordingTranscriptionWindowPlanner {
                         coreFrames,
                         contextFrames,
                         contextFrames,
-                        null,
                         null
                 ),
                 source,
@@ -349,7 +345,7 @@ public class RecordingTranscriptionWindowPlanner {
                             inputStart,
                             inputEnd,
                             manifest,
-                            shape.policy(coreEnd == source.totalFrames()),
+                            shape.decodePolicy(),
                             UUID.randomUUID(),
                             now
                     )
@@ -477,14 +473,12 @@ public class RecordingTranscriptionWindowPlanner {
     ) {
     }
 
-    /** 구간 길이와 디코딩 정책. 마지막 구간 정책은 전체 길이를 아는 종료 후 계획에서만 쓴다. */
     private record Shape(
             String pipelineVersion,
             long coreFrames,
             long beforeFrames,
             long afterFrames,
-            TranscriptionDecodePolicy middlePolicy,
-            TranscriptionDecodePolicy lastPolicy
+            TranscriptionDecodePolicy decodePolicy
     ) {
         private static Shape of(TranscriptionWindowShape shape) {
             return new Shape(
@@ -492,20 +486,8 @@ public class RecordingTranscriptionWindowPlanner {
                     shape.coreFrames(),
                     shape.beforeFrames(),
                     shape.afterFrames(),
-                    shape.decodePolicy(false),
-                    shape.decodePolicy(true)
+                    shape.decodePolicy()
             );
-        }
-
-        private TranscriptionDecodePolicy policy() {
-            return middlePolicy;
-        }
-
-        private TranscriptionDecodePolicy policy(boolean lastWindow) {
-            if (lastWindow) {
-                return lastPolicy;
-            }
-            return middlePolicy;
         }
     }
 }

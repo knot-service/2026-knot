@@ -27,7 +27,7 @@ class PreparedTranscriptionWindowPlannerTest {
     private final RecordingTranscriptionWindowPlanner planner = new RecordingTranscriptionWindowPlanner(mapper);
 
     @Test
-    @DisplayName("준비 WAV도 2분 구간과 직전 10초로 나누고 마지막 구간만 기본 디코딩으로 요청한다")
+    @DisplayName("준비 WAV는 2분 구간과 직전 10초로 나누고 모든 구간에 기본 디코딩을 요청한다")
     void planPrepared_success_twoMinuteWindows() {
         // given
         PreparedWindowSource source = new PreparedWindowSource(
@@ -54,11 +54,7 @@ class PreparedTranscriptionWindowPlannerTest {
                         230 * 16_000L
                 );
         assertThat(windows).extracting(RecordingTranscriptionWindow::getDecodePolicy)
-                .containsExactly(
-                        TranscriptionDecodePolicy.WITH_VOCABULARY,
-                        TranscriptionDecodePolicy.WITH_VOCABULARY,
-                        TranscriptionDecodePolicy.DEFAULT_ONLY
-                );
+                .containsOnly(TranscriptionDecodePolicy.DEFAULT_ONLY);
     }
 
     @Test
