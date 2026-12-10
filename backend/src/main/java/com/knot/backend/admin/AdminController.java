@@ -33,10 +33,32 @@ class AdminController {
 
     @GetMapping("/members")
     AdminCatalog.Page<AdminCatalog.Member> members(
+            @RequestParam(defaultValue = "name") String sort,
+            @RequestParam(defaultValue = "asc") String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         return catalog.members(
+                sort,
+                direction,
+                page,
+                size
+        );
+    }
+
+    @GetMapping("/workspaces/{id}")
+    AdminCatalog.Workspace workspace(@PathVariable long id) {
+        return catalog.workspace(id);
+    }
+
+    @GetMapping("/workspaces/{id}/members")
+    AdminCatalog.Page<AdminCatalog.WorkspaceMember> workspaceMembers(
+            @PathVariable long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return catalog.workspaceMembers(
+                id,
                 page,
                 size
         );

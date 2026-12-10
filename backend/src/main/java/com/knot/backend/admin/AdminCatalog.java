@@ -23,12 +23,23 @@ class AdminCatalog {
 
     record Member(
             long memberId,
-            String nickname
+            String nickname,
+            long recordingCount,
+            long workspaceCount,
+            Instant latestRecordingSavedAt
     ) {
     }
     record Workspace(
             long workspaceId,
-            String name
+            String name,
+            long memberCount,
+            Instant latestRecordingSavedAt
+    ) {
+    }
+    record WorkspaceMember(
+            long memberId,
+            String nickname,
+            String role
     ) {
     }
     record Recording(
@@ -67,14 +78,49 @@ class AdminCatalog {
     ) {
     }
 
+    private static final String VISIBLE_RECORDINGS = """
+            FROM recording_sessions s
+            JOIN workspaces w ON w.id = s.workspace_id AND w.deleted_at IS NULL AND s.status <> 'DISCARDED'
+            """;
+
+    private static final String SAVED_AUDIO = """
+            LEFT JOIN recording_audio_uploads a ON a.recording_id = s.id AND a.status = 'COMPLETED'
+            """;
+
+    private static final String ACTIVE_MEMBERSHIPS = """
+            SELECT wm.workspace_id, wm.member_id, m.nickname, wm.role
+            FROM workspace_members wm
+            JOIN members m ON m.id = wm.member_id AND m.deleted_at IS NULL
+            JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+            WHERE wm.left_at IS NULL
+            """;
+
+    private static final String WORKSPACES = """
+            WITH active_memberships AS (%s)
+            SELECT w.id AS workspace_id, w.name, COALESCE(member_counts.member_count, 0) AS member_count,
+                   recording_stats.latest_recording_saved_at
+            FROM workspaces w
+            LEFT JOIN (
+                SELECT workspace_id, COUNT(*) AS member_count FROM active_memberships GROUP BY workspace_id
+            ) member_counts ON member_counts.workspace_id = w.id
+            LEFT JOIN (
+                SELECT s.workspace_id, MAX(a.completed_at) AS latest_recording_saved_at
+                %s %s GROUP BY s.workspace_id
+            ) recording_stats ON recording_stats.workspace_id = w.id
+            WHERE w.deleted_at IS NULL
+            """.formatted(
+            ACTIVE_MEMBERSHIPS,
+            VISIBLE_RECORDINGS,
+            SAVED_AUDIO
+    );
+
     private static final String RECORDINGS = """
             SELECT s.id AS recording_id, t.title, m.id AS member_id, m.nickname, w.id AS workspace_id,
                    w.name AS workspace_name, s.started_at, s.status
-            FROM recording_sessions s
-            JOIN workspaces w ON w.id = s.workspace_id AND w.deleted_at IS NULL AND s.status <> 'DISCARDED'
+            %s
             JOIN members m ON m.id = s.member_id
             LEFT JOIN recording_title_generations t ON t.recording_id = s.id AND t.status = 'SUCCEEDED'
-            """;
+            """.formatted(VISIBLE_RECORDINGS);
 
     private <T> Page<T> page(
             JdbcClient.StatementSpec query,
@@ -108,14 +154,49 @@ class AdminCatalog {
     }
 
     Page<Member> members(
+            String sort,
+            String direction,
             int page,
             int size
     ) {
+        String sortColumn = switch (sort) {
+            case "name" -> "m.nickname";
+            case "recordingCount" -> "recording_count";
+            case "workspaceCount" -> "workspace_count";
+            case "recentRecording" -> "latest_recording_saved_at";
+            default -> throw AdminError.INVALID_ADMIN_QUERY.exception();
+        };
+        String order = switch (direction) {
+            case "asc" -> "ASC";
+            case "desc" -> "DESC";
+            default -> throw AdminError.INVALID_ADMIN_QUERY.exception();
+        };
         return page(
-                jdbc.sql("""
-                        SELECT id AS member_id, nickname FROM members WHERE deleted_at IS NULL
-                        ORDER BY nickname, id LIMIT :limit OFFSET :offset
-                        """),
+                jdbc.sql(
+                        """
+                                SELECT m.id AS member_id, m.nickname,
+                                       COALESCE(recording_stats.recording_count, 0) AS recording_count,
+                                       COALESCE(workspace_counts.workspace_count, 0) AS workspace_count,
+                                       recording_stats.latest_recording_saved_at
+                                FROM members m
+                                LEFT JOIN (
+                                    SELECT s.member_id, COUNT(*) AS recording_count, MAX(a.completed_at) AS latest_recording_saved_at
+                                    %s %s GROUP BY s.member_id
+                                ) recording_stats ON recording_stats.member_id = m.id
+                                LEFT JOIN (
+                                    SELECT member_id, COUNT(*) AS workspace_count FROM (%s) active_memberships GROUP BY member_id
+                                ) workspace_counts ON workspace_counts.member_id = m.id
+                                WHERE m.deleted_at IS NULL
+                                ORDER BY %s %s NULLS LAST, m.id LIMIT :limit OFFSET :offset
+                                """
+                                .formatted(
+                                        VISIBLE_RECORDINGS,
+                                        SAVED_AUDIO,
+                                        ACTIVE_MEMBERSHIPS,
+                                        sortColumn,
+                                        order
+                                )
+                ),
                 Member.class,
                 page,
                 size
@@ -129,13 +210,10 @@ class AdminCatalog {
     ) {
         validateFilter(memberId);
         String membership = memberId == null ? "" : """
-                 AND EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.workspace_id = w.id
-                             AND wm.member_id = :memberId AND wm.left_at IS NULL)
+                 AND EXISTS (SELECT 1 FROM active_memberships am WHERE am.workspace_id = w.id
+                             AND am.member_id = :memberId)
                 """;
-        var query = jdbc.sql(
-                "SELECT w.id AS workspace_id, w.name FROM workspaces w WHERE w.deleted_at IS NULL " + membership
-                        + " ORDER BY w.name, w.id LIMIT :limit OFFSET :offset"
-        );
+        var query = jdbc.sql(WORKSPACES + membership + " ORDER BY w.name, w.id LIMIT :limit OFFSET :offset");
         if (memberId != null) {
             query = query.param(
                     "memberId",
@@ -145,6 +223,51 @@ class AdminCatalog {
         return page(
                 query,
                 Workspace.class,
+                page,
+                size
+        );
+    }
+
+    Workspace workspace(long workspaceId) {
+        validateFilter(workspaceId);
+        return jdbc.sql(WORKSPACES + " AND w.id = :workspaceId")
+                .param(
+                        "workspaceId",
+                        workspaceId
+                )
+                .query(Workspace.class)
+                .optional()
+                .orElseThrow(AdminError.WORKSPACE_NOT_FOUND::exception);
+    }
+
+    Page<WorkspaceMember> workspaceMembers(
+            long workspaceId,
+            int page,
+            int size
+    ) {
+        validateFilter(workspaceId);
+        boolean exists = jdbc
+                .sql("SELECT EXISTS (SELECT 1 FROM workspaces WHERE id = :workspaceId AND deleted_at IS NULL)")
+                .param(
+                        "workspaceId",
+                        workspaceId
+                )
+                .query(Boolean.class)
+                .single();
+        if (!exists) {
+            throw AdminError.WORKSPACE_NOT_FOUND.exception();
+        }
+        return page(
+                jdbc.sql("""
+                        SELECT member_id, nickname, role FROM (%s) active_memberships
+                        WHERE workspace_id = :workspaceId
+                        ORDER BY (role = 'OWNER') DESC, nickname, member_id LIMIT :limit OFFSET :offset
+                        """.formatted(ACTIVE_MEMBERSHIPS))
+                        .param(
+                                "workspaceId",
+                                workspaceId
+                        ),
+                WorkspaceMember.class,
                 page,
                 size
         );
