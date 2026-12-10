@@ -4,7 +4,7 @@ import { BrowserRouter } from "react-router";
 import { GlobalStyle, theme } from "@provider/themeProvider";
 import AdminPage from ".";
 
-document.title = "Knot 운영";
+document.title = "Knot 관리자 페이지";
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) window.location.reload();
 });
