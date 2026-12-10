@@ -17,6 +17,10 @@ enum AdminError implements ErrorCode {
             ErrorCategory.INVALID_INPUT,
             "조회 조건을 확인해 주세요"
     ),
+    WORKSPACE_NOT_FOUND(
+            ErrorCategory.NOT_FOUND,
+            "워크스페이스를 찾을 수 없습니다"
+    ),
     AUDIO_NOT_AVAILABLE(
             ErrorCategory.NOT_FOUND,
             "재생 가능한 음성이 없습니다"
