@@ -9,6 +9,19 @@ const frontendRoot = path.resolve(__dirname, "../..");
 const archeRoot = path.resolve(__dirname, "..");
 
 /**
+ * 에이전트 대화와 빌드 알림을 맡는 arche 서버예요. TypeScript 그대로라 Node가 타입을 지우고 실행해요.
+ * Node 22.18보다 오래된 버전이면 불러오지 못하고, 그때는 채팅 없이 시안만 띄워요.
+ */
+const archeServer = await import("../server/index.ts").catch((error) => {
+  console.warn(
+    "[arche] 에이전트 연결을 켜지 못했어요. Node 22.18 이상에서 채팅을 쓸 수 있어요.\n",
+    error instanceof Error ? error.message : error,
+  );
+
+  return null;
+});
+
+/**
  * arche 개발 서버예요. 한 서버에서 두 화면을 내요.
  *
  * - shell(`/`): arche 화면이에요. knot 코드를 import하지 않고, emotion과 소스 위치 표시 없이 빌드해요.
@@ -88,10 +101,23 @@ export default (env, argv) => {
         { directory: path.join(archeRoot, "shell/brand"), publicPath: "/" },
       ],
       port: Number(process.env.ARCHE_PORT ?? 3600),
+      // 에이전트가 이 컴퓨터의 파일을 바꾸므로 다른 기기에서 열지 못하게 이 컴퓨터에서만 들어요
+      host: "localhost",
       hot: false,
-      liveReload: true,
+      // 페이지 전체를 다시 불러오면 캔버스 위치와 대화가 끊겨요. arche 서버가 빌드를 알리면
+      // shell이 바뀐 프레임만 다시 그려요. 서버를 못 켰을 때만 개발 서버가 페이지를 다시 불러요
+      liveReload: archeServer === null,
+      client: archeServer
+        ? false
+        : { overlay: { errors: true, warnings: false } },
       open: false,
-      client: { overlay: { errors: true, warnings: false } },
+      setupMiddlewares: (middlewares, devServer) =>
+        archeServer
+          ? archeServer.attachArche(middlewares, devServer, {
+              frontendRoot,
+              archeRoot,
+            })
+          : middlewares,
     },
   };
 };
