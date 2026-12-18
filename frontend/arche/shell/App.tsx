@@ -6,14 +6,19 @@ import {
   type PickedElement,
   type ShellToFrameMessage,
 } from "@arche/protocol";
+import type { ElementReference } from "@arche/protocol/agent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { toReference } from "./model/chat";
 import { layoutFrames } from "./model/layout";
 import useCamera from "./model/useCamera";
 import useFrameMessages from "./model/useFrameMessages";
+import useArcheServer, { type BuildResult } from "./model/useArcheServer";
 import useMediaQuery, { SHELL_QUERY } from "./model/useMediaQuery";
 import { findViewport, VIEWPORTS, type ViewportId } from "./model/viewports";
+import BuildErrors from "./ui/BuildErrors";
 import Canvas from "./ui/Canvas";
+import ChatPanel from "./ui/ChatPanel";
 import Inspector from "./ui/Inspector";
 import JourneyStrip from "./ui/JourneyStrip";
 import ProposalPanel from "./ui/ProposalPanel";
@@ -25,7 +30,8 @@ interface Selection {
   element: PickedElement;
 }
 
-type CompactTab = "canvas" | "proposal" | "inspect";
+type CompactTab = "canvas" | "proposal" | "chat" | "inspect";
+type SidebarTab = "proposal" | "chat";
 
 const CATALOG_URL = "/frame.html";
 
@@ -34,6 +40,13 @@ const CATALOG_URL = "/frame.html";
  */
 export default function App() {
   const [drafts, setDrafts] = useState<DraftSummary[] | null>(null);
+  const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
+  /** 빌드가 끝날 때마다 늘어요. 프레임과 시안 목록을 새 코드로 다시 불러요 */
+  const [buildKey, setBuildKey] = useState(0);
+  const [loadedCatalogKey, setLoadedCatalogKey] = useState<number | null>(null);
+  const [buildErrors, setBuildErrors] = useState<string[]>([]);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>("proposal");
+  const [attachment, setAttachment] = useState<ElementReference | null>(null);
   const [viewportId, setViewportId] = useState<ViewportId>(() => {
     const requested = new URLSearchParams(window.location.search).get(
       "viewport",
@@ -65,7 +78,10 @@ export default function App() {
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const inspectorRef = useRef<HTMLElement>(null);
 
-  const draft = drafts?.[0] ?? null;
+  const draft =
+    drafts?.find((candidate) => candidate.id === selectedDraftId) ??
+    drafts?.[0] ??
+    null;
   const baseViewport = findViewport(viewportId);
   // 좁은 shell에서는 프레임을 한 줄로 세워 손가락으로 내려 보게 해요
   const viewport = useMemo(
@@ -113,7 +129,8 @@ export default function App() {
       return;
     }
     if (message.type === "ready") {
-      setDrafts((current) => current ?? message.drafts);
+      setDrafts(message.drafts);
+      setLoadedCatalogKey(buildKey);
 
       return;
     }
@@ -123,8 +140,12 @@ export default function App() {
 
     if (message.type === "rendered") {
       setRenderedStateIds((current) => new Set(current).add(stateId));
-      // 늦게 뜬 프레임도 지금 고르는 중인지 알아야 해요
+      // 늦게 뜬 프레임도 지금 고르는 중인지, 무엇을 골랐는지 알아야 해요
       sendToFrame(stateId, { type: "pickMode", isEnabled: isPicking });
+      sendToFrame(stateId, {
+        type: "highlight",
+        sourceId: picked?.stateId === stateId ? picked.element.sourceId : null,
+      });
     }
     if (message.type === "hovered") {
       setHovered(
@@ -138,6 +159,35 @@ export default function App() {
       if (isCompact) setCompactTab("inspect");
     }
   });
+
+  const handleBuild = useCallback(({ errors, isInitial }: BuildResult) => {
+    setBuildErrors(errors);
+    // 오류가 있으면 마지막으로 잘 그려진 화면을 그대로 둬요
+    if (isInitial || errors.length > 0) return;
+
+    setBuildKey((current) => current + 1);
+    setRenderedStateIds(new Set());
+    setHovered(null);
+  }, []);
+
+  const server = useArcheServer({ onBuild: handleBuild });
+
+  const attachPicked = useCallback(() => {
+    if (!picked || !draft) return;
+
+    setAttachment(toReference(draft, picked.stateId, picked.element));
+    setSidebarTab("chat");
+    setIsPanelOpen(true);
+    if (isCompact) setCompactTab("chat");
+  }, [draft, isCompact, picked]);
+
+  const selectDraft = useCallback((draftId: string) => {
+    setSelectedDraftId(draftId);
+    setPicked(null);
+    setHovered(null);
+    setFocusedStateId(null);
+    setRenderedStateIds(new Set());
+  }, []);
 
   const registerFrame = useCallback(
     (stateId: string, frame: HTMLIFrameElement | null) => {
@@ -298,6 +348,21 @@ export default function App() {
       stateName={stateName}
       isPreview={!picked}
       onClose={clearSelection}
+      onAttach={
+        picked && server.chat.status === "online" ? attachPicked : undefined
+      }
+    />
+  );
+
+  const chatPanel = (
+    <ChatPanel
+      chat={server.chat}
+      attachment={attachment}
+      onDetach={() => setAttachment(null)}
+      onSend={server.send}
+      onCancel={server.cancel}
+      onAnswer={server.answer}
+      onReset={server.reset}
     />
   );
 
@@ -330,13 +395,43 @@ export default function App() {
       />
 
       <div className="a-body">
-        {draft && showsPanel && (
-          <aside className="a-sidebar" aria-label="제안">
-            <ProposalPanel
-              draft={draft}
-              focusedStateId={focusedStateId}
-              onStateSelect={focusState}
-            />
+        {showsPanel && (draft || sidebarTab === "chat") && (
+          <aside
+            className={`a-sidebar${sidebarTab === "chat" ? " a-sidebar--chat" : ""}`}
+            aria-label="제안과 채팅"
+          >
+            <div className="a-sidebar__tabs" role="tablist" aria-label="패널">
+              {(
+                [
+                  ["proposal", "제안"],
+                  ["chat", "채팅"],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  className="a-sidebar__tab"
+                  aria-selected={sidebarTab === tab}
+                  onClick={() => setSidebarTab(tab)}
+                >
+                  {label}
+                  {tab === "chat" && server.chat.turn === "running" && (
+                    <span className="a-sidebar__pulse" aria-label="답하는 중" />
+                  )}
+                </button>
+              ))}
+            </div>
+            {sidebarTab === "proposal" && draft && (
+              <ProposalPanel
+                draft={draft}
+                drafts={drafts ?? []}
+                focusedStateId={focusedStateId}
+                onStateSelect={focusState}
+                onDraftSelect={selectDraft}
+              />
+            )}
+            {sidebarTab === "chat" && chatPanel}
           </aside>
         )}
 
@@ -352,6 +447,7 @@ export default function App() {
               renderedStateIds={renderedStateIds}
               focusedStateId={focusedStateId}
               pickedStateId={picked?.stateId ?? null}
+              buildKey={buildKey}
               registerFrame={registerFrame}
               onPan={panBy}
               onZoom={zoomAt}
@@ -364,6 +460,8 @@ export default function App() {
               <span className="a-origin__label">knot에서 시안을 찾는 중</span>
             </div>
           )}
+
+          {buildErrors.length > 0 && <BuildErrors errors={buildErrors} />}
 
           {!isCompact && inspector && (
             <div className="a-inspector-dock">{inspector}</div>
@@ -388,9 +486,16 @@ export default function App() {
           <section className="a-compact-page">
             <ProposalPanel
               draft={draft}
+              drafts={drafts ?? []}
               focusedStateId={focusedStateId}
               onStateSelect={focusState}
+              onDraftSelect={selectDraft}
             />
+          </section>
+        )}
+        {isCompact && compactTab === "chat" && (
+          <section className="a-compact-page a-compact-page--chat">
+            {chatPanel}
           </section>
         )}
         {isCompact && compactTab === "inspect" && (
@@ -410,6 +515,7 @@ export default function App() {
             [
               ["canvas", "캔버스"],
               ["proposal", "제안"],
+              ["chat", "채팅"],
               ["inspect", "검사"],
             ] as const
           ).map(([tab, label]) => (
@@ -431,9 +537,10 @@ export default function App() {
 
       {traceEnds && <TraceLine from={traceEnds.from} to={traceEnds.to} />}
 
-      {/* 시안 목록만 받아 오는 보이지 않는 frame이에요 */}
-      {!drafts && (
+      {/* 시안 목록만 받아 오는 보이지 않는 frame이에요. 빌드가 끝날 때마다 다시 받아요 */}
+      {loadedCatalogKey !== buildKey && (
         <iframe
+          key={buildKey}
           className="a-catalog"
           title="시안 목록"
           src={CATALOG_URL}

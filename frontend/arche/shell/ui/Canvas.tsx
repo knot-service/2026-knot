@@ -20,6 +20,8 @@ interface CanvasProps {
   renderedStateIds: ReadonlySet<string>;
   focusedStateId: string | null;
   pickedStateId: string | null;
+  /** 빌드가 끝나면 바뀌어요. 프레임을 새 코드로 다시 띄워요 */
+  buildKey: number;
   registerFrame: (stateId: string, frame: HTMLIFrameElement | null) => void;
   onPan: (dx: number, dy: number) => void;
   onZoom: (px: number, py: number, factor: number) => void;
@@ -41,6 +43,7 @@ export default function Canvas({
   renderedStateIds,
   focusedStateId,
   pickedStateId,
+  buildKey,
   registerFrame,
   onPan,
   onZoom,
@@ -183,6 +186,7 @@ export default function Canvas({
                 style={{ width: viewport.width, height: viewport.height }}
               >
                 <iframe
+                  key={buildKey}
                   ref={(frame) => registerFrame(state.id, frame)}
                   title={`${draft.title}: ${state.name}`}
                   src={getFrameUrl(draft.id, state.id)}

@@ -9,6 +9,8 @@ interface InspectorProps {
   /** 고르기 전 미리 보는 중이면 흐리게 그려요 */
   isPreview: boolean;
   onClose: () => void;
+  /** 고른 요소를 채팅에 붙여요. 에이전트와 이어질 수 없으면 없어요 */
+  onAttach?: () => void;
   ref?: Ref<HTMLElement>;
 }
 
@@ -20,6 +22,7 @@ export default function Inspector({
   stateName,
   isPreview,
   onClose,
+  onAttach,
   ref,
 }: InspectorProps) {
   const [isCopied, setIsCopied] = useState(false);
@@ -73,6 +76,17 @@ export default function Inspector({
         <SourcePath path={element.filePath} line={element.line} />
         <span className="a-source__hint">{isCopied ? "복사함" : "복사"}</span>
       </button>
+
+      {onAttach && (
+        <button
+          type="button"
+          className="a-button a-inspector__attach"
+          onClick={onAttach}
+        >
+          <span className="a-source__point" aria-hidden="true" />
+          채팅에 붙이기
+        </button>
+      )}
 
       {element.styled && (
         <p className="a-inspector__styled">
