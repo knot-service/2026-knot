@@ -34,6 +34,8 @@ python3 harness/feature_pipeline.py result <result.json> --pretty   # 반환값 
 python3 harness/feature_pipeline.py state <state.json> --pretty     # 상태 파일 검증
 python3 harness/feature_pipeline.py render <state.json>             # PR용 ## 노션 변경 사항
 python3 harness/feature_pipeline.py render <state.json> --issue     # 이슈용 (## 없이 굵은 제목)
+python3 harness/feature_pipeline.py render <state.json> --run-record  # PR용, 끝에 보이지 않는 실행 기록
+python3 harness/feature_pipeline.py metrics <state.json> --append ~/.knot/feature-runs.jsonl  # 끝낼 때 실행 기록
 ```
 
 검증에 실패한 반환값은 상태 파일에 넣지 않고, 같은 서브 에이전트를 규약을 지키라는 말과 함께 한 번
@@ -87,9 +89,19 @@ GitHub가 목록으로 그린다.
     {"agent": "기능 요구사항", "message": "기존과 대조해 업데이트해라", "result": {"status": "done", "changed": [], "next": [], "question": "", "side_effects": []}}
   ],
   "issues": [{"area": "frontend", "number": 0, "url": "..."}],
-  "prs": [{"area": "frontend", "url": "..."}]
+  "prs": [{"area": "frontend", "url": "..."}],
+  "started_at": "2026-11-01T10:00:00+09:00",
+  "finished_at": "2026-11-01T10:40:00+09:00",
+  "outcome": "done | needs_user_input | blocked | stopped",
+  "run": {"contract_retries": 0, "test_fix_attempts": 0}
 }
 ```
+
+단계마다 `"started_at"`, `"finished_at"`을 함께 적는다(예: `{"agent": "QA 시트", "message": "...", "result": {...},
+"started_at": "...", "finished_at": "..."}`). 시각은 UTC 오프셋이 있는 ISO 8601이다. 측정용 필드는 모두 선택이라
+예전 상태 파일도 검증을 통과하지만, 있으면 형식과 순서(`finished_at`이 `started_at`보다 늦음)를 검사한다.
+`metrics`는 요청 원문, 질문과 답, 링크를 빼고 숫자와 분류만 담은 한 줄을 만든다. 정의의 정본은
+`../../knot-workflow-metrics/references/definitions.md`다.
 
 `remote_write_authorized`는 사용자가 현재 요청에서 GitHub Issue 생성을 명시적으로 허용했을 때만
 `true`다. 이슈 서브 에이전트는 이 값이 `true`일 때만 `--publish`를 쓴다.

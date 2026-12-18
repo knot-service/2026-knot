@@ -134,6 +134,13 @@ PR 공통 규칙은 다음과 같고 FE, BE 구현 하네스가 참조한다.
 - 스프린트 시트의 이슈(태스크) 관리, 상위 이슈 생성, 새 디자인 생성, 디자인이 먼저 바뀐 역방향
   동기화, 에이전트 팀 도입.
 
+## AI 워크플로우 측정
+
+하네스를 바꾸면 `$knot-workflow-metrics`로 바꾸기 전과 뒤를 같은 정의로 다시 잰다. 측정기는
+`harness/workflow_metrics.py`(PR 리드 타임, 세션 기록, 실행 기록)와 `harness/feature_pipeline.py metrics`(knot-feature
+실행 한 번의 기록)이고, 정의의 정본은 `.agents/skills/knot-workflow-metrics/references/definitions.md`다. 원자료와
+세션 요약은 저장소에 커밋하지 않고, 재지 않은 값을 추정해 채우지 않는다.
+
 ## 백엔드 Codex 스킬
 
 저장소 공통 Codex 스킬은 루트 `.agents/skills`에, 백엔드 전용 Codex 스킬은

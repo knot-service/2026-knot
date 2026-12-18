@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +43,10 @@ DONE_CONDITIONS = ("issue", "development")
 PLAN_CONFIRMATION_STATUSES = ("pending", "confirmed", "rejected", "not_needed")
 UNCONFIRMED_STATUSES = ("pending", "rejected")
 NOTION_CHANGES_TITLE = "노션 변경 사항"
+RUN_OUTCOMES = ("done", "needs_user_input", "blocked", "stopped")
+RUN_COUNTERS = ("contract_retries", "test_fix_attempts")
+RUN_RECORD_VERSION = 1
+RUN_RECORD_PREFIX = "<!-- knot-harness-run "
 
 
 def _is_nonblank_string(value: Any) -> bool:
@@ -49,6 +55,31 @@ def _is_nonblank_string(value: Any) -> bool:
 
 def _is_url(value: Any) -> bool:
     return _is_nonblank_string(value) and value.startswith(("http://", "https://"))
+
+
+def _is_iso_time(value: Any) -> bool:
+    if not _is_nonblank_string(value):
+        return False
+    try:
+        _parse_time(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _parse_time(value: str) -> datetime:
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    parsed = datetime.fromisoformat(text)
+    if parsed.tzinfo is None:
+        raise ValueError("time must include a UTC offset")
+    return parsed.astimezone(timezone.utc)
+
+
+def _optional_time(container: dict[str, Any], key: str, prefix: str, errors: list[str]) -> None:
+    if key in container and container[key] is not None and not _is_iso_time(container[key]):
+        errors.append(f"{prefix}{key} must be an ISO 8601 time with offset")
 
 
 def _string_list(value: Any, field: str, errors: list[str]) -> None:
@@ -151,6 +182,11 @@ def validate_state(state: Any, plan_confirmers: list[str] | None = None) -> list
             if step.get("message") not in MESSAGES:
                 errors.append(f"{prefix}.message must be one of {', '.join(MESSAGES)}")
             errors.extend(validate_result(step.get("result"), f"{prefix}.result"))
+            _optional_time(step, "started_at", f"{prefix}.", errors)
+            _optional_time(step, "finished_at", f"{prefix}.", errors)
+            if _is_iso_time(step.get("started_at")) and _is_iso_time(step.get("finished_at")):
+                if _parse_time(step["finished_at"]) < _parse_time(step["started_at"]):
+                    errors.append(f"{prefix}.finished_at must not be before started_at")
     for field in ("issues", "prs"):
         items = state.get(field, [])
         if not isinstance(items, list):
@@ -175,7 +211,126 @@ def validate_state(state: Any, plan_confirmers: list[str] | None = None) -> list
     if (state.get("issues") or state.get("prs")) and not _is_nonblank_string(implementer):
         errors.append("implementer is required before issues or prs are created")
     errors.extend(validate_plan_confirmation(state, plan_confirmers))
+    errors.extend(validate_run(state))
     return errors
+
+
+def validate_run(state: dict[str, Any]) -> list[str]:
+    """측정용 선택 필드(`started_at`, `finished_at`, `outcome`, `run`)를 검증한다.
+
+    없어도 통과한다. 있으면 형식이 맞아야 `metrics`가 같은 정의로 집계할 수 있다.
+    """
+    errors: list[str] = []
+    _optional_time(state, "started_at", "", errors)
+    _optional_time(state, "finished_at", "", errors)
+    outcome = state.get("outcome")
+    if outcome is not None and outcome not in RUN_OUTCOMES:
+        errors.append(f"outcome must be one of {', '.join(RUN_OUTCOMES)}")
+    run = state.get("run")
+    if run is None:
+        return errors
+    if not isinstance(run, dict):
+        return errors + ["run must be an object"]
+    for key in RUN_COUNTERS:
+        value = run.get(key, 0)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            errors.append(f"run.{key} must be a non-negative integer")
+    return errors
+
+
+def run_metrics(state: dict[str, Any], harness_version: str | None = None) -> dict[str, Any]:
+    """상태 파일 하나를 실행 기록 한 줄로 요약한다.
+
+    요청 원문, 질문과 답, 문서 링크는 담지 않고 숫자와 분류만 담는다. 정의의 정본은
+    `.agents/skills/knot-workflow-metrics/references/definitions.md`다.
+    """
+    steps = [step for step in state.get("steps", []) if isinstance(step, dict)]
+    seen: dict[tuple[str, str], int] = {}
+    stage_minutes: dict[str, float] = {}
+    starts: list[datetime] = []
+    ends: list[datetime] = []
+    user_inputs = 0
+    blocked = 0
+    for step in steps:
+        key = (str(step.get("agent")), str(step.get("message")))
+        seen[key] = seen.get(key, 0) + 1
+        result = step.get("result") if isinstance(step.get("result"), dict) else {}
+        if result.get("status") == "needs_user_input":
+            user_inputs += 1
+        if result.get("status") == "blocked":
+            blocked += 1
+        if _is_iso_time(step.get("started_at")):
+            starts.append(_parse_time(step["started_at"]))
+        if _is_iso_time(step.get("finished_at")):
+            ends.append(_parse_time(step["finished_at"]))
+        if _is_iso_time(step.get("started_at")) and _is_iso_time(step.get("finished_at")):
+            minutes = (
+                _parse_time(step["finished_at"]) - _parse_time(step["started_at"])
+            ).total_seconds() / 60
+            agent = str(step.get("agent"))
+            stage_minutes[agent] = round(stage_minutes.get(agent, 0.0) + minutes, 1)
+    # 같은 서브 에이전트를 같은 메시지로 다시 부른 횟수. 기능 제안 뒤 컨펌을 받고 다시 부르는
+    # 「업데이트해라」는 메시지가 달라 여기에 들어가지 않는다.
+    repeated_calls = sum(count - 1 for count in seen.values() if count > 1)
+    if _is_iso_time(state.get("started_at")):
+        starts.append(_parse_time(state["started_at"]))
+    if _is_iso_time(state.get("finished_at")):
+        ends.append(_parse_time(state["finished_at"]))
+    wall_minutes = None
+    if starts and ends:
+        wall_minutes = round((max(ends) - min(starts)).total_seconds() / 60, 1)
+    run = state.get("run") if isinstance(state.get("run"), dict) else {}
+    contract_retries = int(run.get("contract_retries", 0) or 0)
+    test_fix_attempts = int(run.get("test_fix_attempts", 0) or 0)
+    changed: dict[str, int] = {}
+    for item in collect_changed(state):
+        kind = str(item.get("kind"))
+        changed[kind] = changed.get(kind, 0) + 1
+    outcome = state.get("outcome")
+    confirmation = state.get("plan_confirmation") if isinstance(state.get("plan_confirmation"), dict) else {}
+    return {
+        "v": RUN_RECORD_VERSION,
+        "harness": harness_version,
+        "area": state.get("area"),
+        "done_condition": state.get("done_condition"),
+        "plan_change": confirmation.get("required"),
+        "outcome": outcome,
+        "started_at": min(starts).isoformat() if starts else None,
+        "finished_at": max(ends).isoformat() if ends else None,
+        "wall_minutes": wall_minutes,
+        "stage_minutes": stage_minutes,
+        "steps": len(steps),
+        "user_inputs": user_inputs,
+        "blocked_steps": blocked,
+        "repeated_calls": repeated_calls,
+        "contract_retries": contract_retries,
+        "test_fix_attempts": test_fix_attempts,
+        "first_pass": (
+            None
+            if outcome is None
+            else outcome == "done" and repeated_calls == 0 and contract_retries == 0 and test_fix_attempts == 0
+        ),
+        "changed": changed,
+        "issues": len(state.get("issues", []) or []),
+        "prs": len(state.get("prs", []) or []),
+    }
+
+
+def render_run_record(record: dict[str, Any]) -> str:
+    """PR 본문 끝에 붙이는 보이지 않는 실행 기록. `workflow_metrics.py prs`가 다시 읽는다."""
+    payload = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+    return f"{RUN_RECORD_PREFIX}{payload} -->\n"
+
+
+def _harness_version() -> str | None:
+    root = Path(__file__).resolve().parents[1]
+    completed = subprocess.run(
+        ["git", "-C", str(root), "log", "-1", "--format=%h", "--", "harness", ".agents", ".claude"],
+        capture_output=True,
+        text=True,
+    )
+    version = completed.stdout.strip()
+    return version or None
 
 
 def validate_plan_confirmation(
@@ -330,6 +485,12 @@ def main(argv: list[str] | None = None) -> int:
     render_parser = sub.add_parser("render", help="상태 파일 또는 반환값의 changed를 Markdown으로")
     render_parser.add_argument("file")
     render_parser.add_argument("--issue", action="store_true", help="이슈 본문용(## 없이)")
+    render_parser.add_argument(
+        "--run-record", action="store_true", help="PR 본문 끝에 보이지 않는 실행 기록을 붙인다"
+    )
+    metrics_parser = sub.add_parser("metrics", help="상태 파일을 실행 기록 한 줄로 요약")
+    metrics_parser.add_argument("file")
+    metrics_parser.add_argument("--append", help="실행 기록을 덧붙일 JSONL 파일(저장소 밖)")
     args = parser.parse_args(argv)
 
     data = _load(args.file)
@@ -337,11 +498,26 @@ def main(argv: list[str] | None = None) -> int:
         return _report(validate_result(data), args.pretty)
     if args.command == "state":
         return _report(validate_state(data, _plan_confirmers()), args.pretty)
+    if args.command == "metrics":
+        errors = validate_run(data) if isinstance(data, dict) else ["state must be an object"]
+        if errors:
+            return _report(errors, True)
+        record = run_metrics(data, _harness_version())
+        line = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+        if args.append:
+            log = Path(args.append).expanduser()
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+        print(line)
+        return 0
     changed = collect_changed(data) if isinstance(data, dict) and "steps" in data else (
         data.get("changed", []) if isinstance(data, dict) else data
     )
     try:
         sys.stdout.write(render_notion_changes(changed, for_issue=args.issue))
+        if args.run_record and not args.issue and isinstance(data, dict) and "steps" in data:
+            sys.stdout.write("\n" + render_run_record(run_metrics(data, _harness_version())))
     except ValueError as error:
         print(json.dumps({"status": "fail", "errors": str(error).split("; ")}, ensure_ascii=False))
         return 1

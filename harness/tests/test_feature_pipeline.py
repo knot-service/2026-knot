@@ -333,5 +333,85 @@ class CliTest(unittest.TestCase):
             self.assertTrue(rendered.stdout.startswith("**노션 변경 사항**"))
 
 
+def timed_state():
+    state = valid_state()
+    state["started_at"] = "2026-11-01T00:00:00+09:00"
+    state["steps"] = [
+        {"agent": "기능 요구사항", "message": "기존과 대조해 제안해라", "result": valid_result(),
+         "started_at": "2026-11-01T00:01:00+09:00", "finished_at": "2026-11-01T00:06:00+09:00"},
+        {"agent": "QA 시트", "message": "시나리오 뽑아 업데이트해라", "result": valid_result(),
+         "started_at": "2026-11-01T00:06:00+09:00", "finished_at": "2026-11-01T00:09:00+09:00"},
+        {"agent": "QA 시트", "message": "시나리오 뽑아 업데이트해라", "result": valid_result(),
+         "started_at": "2026-11-01T00:09:00+09:00", "finished_at": "2026-11-01T00:10:00+09:00"},
+    ]
+    state["finished_at"] = "2026-11-01T00:30:00+09:00"
+    state["outcome"] = "done"
+    state["run"] = {"contract_retries": 1, "test_fix_attempts": 0}
+    return state
+
+
+class RunMetricsTest(unittest.TestCase):
+    def test_timed_state_passes_validation(self):
+        self.assertEqual([], fp.validate_state(timed_state()))
+
+    def test_time_fields_need_offset_and_order(self):
+        state = timed_state()
+        state["steps"][0]["started_at"] = "2026-11-01T00:01:00"
+        state["steps"][1]["finished_at"] = "2026-11-01T00:00:00+09:00"
+        state["outcome"] = "finished"
+        state["run"] = {"contract_retries": -1}
+
+        errors = fp.validate_state(state)
+
+        self.assertIn("steps[0].started_at must be an ISO 8601 time with offset", errors)
+        self.assertIn("steps[1].finished_at must not be before started_at", errors)
+        self.assertTrue(any(error.startswith("outcome must be one of") for error in errors))
+        self.assertIn("run.contract_retries must be a non-negative integer", errors)
+
+    def test_old_state_without_timing_still_passes(self):
+        self.assertEqual([], fp.validate_state(valid_state()))
+        record = fp.run_metrics(valid_state())
+        self.assertIsNone(record["wall_minutes"])
+        self.assertIsNone(record["first_pass"])
+
+    def test_metrics_counts_stages_repeats_and_first_pass(self):
+        record = fp.run_metrics(timed_state(), "abc1234")
+
+        self.assertEqual(30.0, record["wall_minutes"])
+        self.assertEqual({"기능 요구사항": 5.0, "QA 시트": 4.0}, record["stage_minutes"])
+        self.assertEqual(3, record["steps"])
+        self.assertEqual(1, record["repeated_calls"])
+        self.assertEqual(1, record["contract_retries"])
+        self.assertFalse(record["first_pass"])
+        self.assertEqual("abc1234", record["harness"])
+        self.assertNotIn("request", record)
+
+    def test_run_record_round_trips_through_pr_body(self):
+        import workflow_metrics as wm
+
+        record = fp.run_metrics(timed_state())
+        body = "## 노션 변경 사항\n\n- 없음\n\n" + fp.render_run_record(record)
+
+        self.assertTrue(fp.render_run_record(record).startswith("<!-- knot-harness-run "))
+        self.assertEqual(record, wm._run_record(body))
+
+    def test_metrics_cli_appends_jsonl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.json"
+            state_path.write_text(json.dumps(timed_state(), ensure_ascii=False), encoding="utf-8")
+            log = Path(tmp) / "runs" / "feature-runs.jsonl"
+            for _ in range(2):
+                completed = subprocess.run(
+                    [sys.executable, str(ROOT / "harness" / "feature_pipeline.py"), "metrics",
+                     str(state_path), "--append", str(log)],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(0, completed.returncode, completed.stderr)
+            lines = log.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual(2, len(lines))
+        self.assertEqual("done", json.loads(lines[0])["outcome"])
+
+
 if __name__ == "__main__":
     unittest.main()
