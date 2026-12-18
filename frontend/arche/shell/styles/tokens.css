@@ -1,0 +1,81 @@
+/*
+ * arche 토큰이에요.
+ *
+ * 개념: 모든 화면은 코드라는 한 점에서 나온다.
+ * 바탕은 빛이 없는 잉크, 글자는 바랜 뼈색, 색은 근원의 불(엠버) 하나뿐이에요.
+ * 엠버는 "지금 코드와 이어진 것"에만 써요. 근원의 점, 고른 요소, 이어지는 선이에요.
+ */
+:root {
+  color-scheme: dark;
+
+  /* 잉크: 표면이 겹칠수록 조금씩 밝아져요 */
+  --a-ink-0: #0a0a0b;
+  --a-ink-1: #111113;
+  --a-ink-2: #17171a;
+  --a-ink-3: #1e1e22;
+  --a-ink-4: #27272c;
+
+  /* 선: 표면을 나누는 머리카락 두께의 빛이에요 */
+  --a-line-faint: rgba(236, 232, 223, 0.06);
+  --a-line: rgba(236, 232, 223, 0.1);
+  --a-line-strong: rgba(236, 232, 223, 0.18);
+
+  /* 뼈: 따뜻한 회색 글자예요. 차가운 회색은 쓰지 않아요 */
+  --a-bone-0: #ece8df;
+  --a-bone-1: #a39f96;
+  --a-bone-2: #6e6b65;
+  --a-bone-3: #4a4844;
+
+  /* 엠버: 근원의 불이에요 */
+  --a-ember: #f2683c;
+  --a-ember-soft: rgba(242, 104, 60, 0.14);
+  --a-ember-glow: rgba(242, 104, 60, 0.35);
+
+  /* 상태: 엠버와 겹치지 않게 채도를 낮췄어요 */
+  --a-live: #7fb89a;
+
+  /* 글꼴 */
+  --a-font-sans:
+    "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --a-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* 글자 크기: 도구라 작고 촘촘하게 둬요 */
+  --a-text-xs: 0.6875rem; /* 11px: ID, 경로 */
+  --a-text-sm: 0.75rem; /* 12px: 보조 */
+  --a-text-md: 0.8125rem; /* 13px: 기본 */
+  --a-text-lg: 0.9375rem; /* 15px: 제목 */
+
+  /* 간격: 4의 배수예요 */
+  --a-space-1: 0.25rem;
+  --a-space-2: 0.5rem;
+  --a-space-3: 0.75rem;
+  --a-space-4: 1rem;
+  --a-space-5: 1.5rem;
+  --a-space-6: 2rem;
+
+  --a-radius-sm: 6px;
+  --a-radius-md: 10px;
+  --a-radius-lg: 14px;
+
+  /* 움직임: 근원에서 퍼져 나와 멈춰요. 튀는 스프링은 쓰지 않아요 */
+  --a-ease: cubic-bezier(0.2, 0, 0, 1);
+  --a-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --a-duration-fast: 120ms;
+  --a-duration: 200ms;
+  --a-duration-slow: 320ms;
+  --a-duration-draw: 480ms;
+
+  --a-shadow-float:
+    0 0 0 1px var(--a-line), 0 16px 48px -12px rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --a-duration-fast: 0ms;
+    --a-duration: 0ms;
+    --a-duration-slow: 0ms;
+    --a-duration-draw: 0ms;
+  }
+}
