@@ -6,6 +6,8 @@ on:
       - develop
     paths:
       - "frontend/**"
+      # arche(설계 도구)는 서비스 번들에 들어가지 않아요. 이것만 바뀌면 배포하지 않아요
+      - "!frontend/arche/**"
       - ".github/workflows/deploy-frontend-dev.yml"
   workflow_dispatch:
 

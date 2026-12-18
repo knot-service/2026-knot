@@ -43,6 +43,7 @@ ${exports}
       "@hooks": fromRoot("./src/shared/hooks"),
       "@utils": fromRoot("./src/shared/utils"),
       "@store": fromRoot("./src/shared/store"),
+      "@arche": fromRoot("./arche"),
     },
   },
   oxc: {
@@ -55,7 +56,11 @@ ${exports}
     globals: true,
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}", "src/**/test.{ts,tsx}"],
+    include: [
+      "src/**/*.test.{ts,tsx}",
+      "src/**/test.{ts,tsx}",
+      "arche/**/*.test.{ts,tsx}",
+    ],
     // src/__test__는 Playwright E2E 전용이라 vitest에서 제외해요
     exclude: [...configDefaults.exclude, "src/__test__/**"],
   },
