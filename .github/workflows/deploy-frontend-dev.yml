@@ -6,6 +6,10 @@ on:
       - develop
     paths:
       - "frontend/**"
+      # arche 설정과 시안(*.draft.tsx)은 서비스 번들에 들어가지 않아요
+      - "!frontend/arche.config.mjs"
+      - "!frontend/arche.preview.tsx"
+      - "!frontend/src/**/*.draft.tsx"
       - ".github/workflows/deploy-frontend-dev.yml"
   workflow_dispatch:
 

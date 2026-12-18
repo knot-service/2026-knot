@@ -1,4 +1,6 @@
 allowBuilds:
+  # arche는 git에서 설치하며 배포본을 빌드해요
+  arche@git+ssh://git@github.com/vlmbuyd/arche.git#46e9e17be83bda9c7036e46dc657b1061ddb1549: set this to true or false
   core-js: false
   esbuild: true
   msw: false
