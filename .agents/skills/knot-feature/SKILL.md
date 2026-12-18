@@ -210,7 +210,13 @@ QA 시나리오, 기획서)을 정한다. 평소에는 FE는 FE, BE는 BE 작업
   구조는 `references/return-contract.md`에 있다. 문서 본문, 토큰, 비밀번호, 개인정보는 넣지 않는다.
 - 서브 에이전트를 부를 때는 상태 파일 경로와 메시지 문장, 필요한 사용자 답변만 넘긴다. 서브 에이전트가 돌아오면
   반환값을 상태 파일에 덧붙인다.
-- 흐름이 끝나 보고까지 마치면 삭제한다. `needs_user_input`이나 `blocked`로 멈췄으면 재개를 위해
+- 측정을 위해 시각과 횟수를 함께 적는다. 상태 파일을 만들 때 `started_at`, 서브 에이전트(구현 하네스 포함)를
+  부르기 직전과 돌아온 직후에 그 단계의 `started_at`, `finished_at`을 UTC 오프셋이 있는 ISO 8601로 적는다.
+  반환값 검증에 실패해 다시 부르면 `run.contract_retries`, 테스트 실패를 고치면 `run.test_fix_attempts`를
+  하나씩 올린다. 정의는 `../knot-workflow-metrics/references/definitions.md`에 있다.
+- 흐름이 끝나 보고까지 마치면 `finished_at`과 `outcome`(`done`, `needs_user_input`, `blocked`, `stopped`)을
+  적고 `python3 harness/feature_pipeline.py metrics <state.json> --append ~/.knot/feature-runs.jsonl`로 실행
+  기록을 남긴 뒤 삭제한다. 실행 기록에는 숫자와 분류만 들어간다. `needs_user_input`이나 `blocked`로 멈췄으면 재개를 위해
   남긴다. 이슈 서브 에이전트가 쓰는 Issue 계약 snapshot은 기존 규칙대로 판정 직후 삭제한다.
 
 ### 서브 에이전트와 정의 파일
@@ -325,6 +331,8 @@ QA 시나리오, 기획서)을 정한다. 평소에는 FE는 FE, BE는 BE 작업
   `메모`에 「디자인 대기」가 있으면 `gh issue view <번호> --comments`로 「디자인 완료」 댓글을 찾아 그
   Figma 링크로 구현한다. 댓글이 없으면 시작하지 않고, 이슈 링크를 기획 컨펌 담당에게 전달했는지 확인하라고
   알리고 멈춘다.
+- PR 본문의 「노션 변경 사항」은 `python3 harness/feature_pipeline.py render <state.json> --run-record`로 만든다.
+  본문 끝에 화면에 보이지 않는 실행 기록 주석이 붙고, `$knot-workflow-metrics`가 이것으로 하네스 전후를 잰다.
 - PR을 만들 때 `python3 harness/team_roles.py review --area <frontend|backend> --author <implementer>`로
   담당자, 이름 라벨, 리뷰어, 승인 조건을 받는다. 1차 컨펌을 받은 작업(기획 변경)이면
   `--plan-changed`, 디자인이 새로 생기거나 바뀌었으면 `--design-changed`를 붙인다. 담당자와 이름
@@ -372,6 +380,7 @@ QA 시나리오, 기획서)을 정한다. 평소에는 FE는 FE, BE는 BE 작업
 - 이슈와 PR의 담당자와 이름 라벨이 `implementer`이고, PR 리뷰어와 승인 조건은 `team_roles.py review`
   결과다.
 - 모든 서브 에이전트 반환값이 규약 JSON이고 상태 파일에 있다.
+- 단계마다 `started_at`, `finished_at`이 있고, 끝낼 때 `metrics --append`로 실행 기록을 남겼다.
 - 이슈와 PR 맨 위에 「노션 변경 사항」 링크가 있다.
 - 사용자가 허용한 이슈 게시와 PR 생성 외에 원격을 바꾸지 않았고 merge는 하지 않았다.
 - 기획서를 고쳤다면 「노션 변경 사항」에 있고, 노션과 Figma 문서를 저장소로 옮기지 않았다.
