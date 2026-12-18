@@ -8,6 +8,7 @@ SKILL_NAMES = (
     "knot-deep-interview",
     "knot-grill-me",
     "knot-feature",
+    "knot-workflow-metrics",
 )
 
 
@@ -22,6 +23,18 @@ class AgentHarnessParityTest(unittest.TestCase):
         self.assertIn("harness/feature_pipeline.py", canonical)
         self.assertIn("harness/feature_pipeline.py", contract)
         self.assertIn("노션 변경 사항", contract)
+
+    def test_feature_pipeline_records_run_metrics_for_workflow_metrics(self):
+        canonical = (ROOT / ".agents" / "skills" / "knot-feature" / "SKILL.md").read_text(encoding="utf-8")
+        definitions = (
+            ROOT / ".agents" / "skills" / "knot-workflow-metrics" / "references" / "definitions.md"
+        ).read_text(encoding="utf-8")
+
+        self.assertTrue((ROOT / "harness" / "workflow_metrics.py").is_file())
+        self.assertIn("feature_pipeline.py metrics", canonical)
+        self.assertIn("--run-record", canonical)
+        self.assertIn("knot-harness-run", definitions)
+        self.assertIn("/knot-workflow-metrics", (ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
 
     def test_claude_imports_shared_project_instructions(self):
         claude_md = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")

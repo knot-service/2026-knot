@@ -1,0 +1,4 @@
+interface:
+  display_name: "Knot Workflow Metrics"
+  short_description: "하네스 전후를 PR 리드 타임, 세션 기록, 실행 기록으로 같은 정의로 비교"
+  default_prompt: "Use $knot-workflow-metrics to measure the Knot AI workflow before and after the latest harness change."
