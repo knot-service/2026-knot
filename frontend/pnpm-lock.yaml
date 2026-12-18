@@ -107,7 +107,7 @@ importers:
         version: 19.2.4(@types/react@19.2.18)
       arche:
         specifier: github:vlmbuyd/arche#46e9e17be83bda9c7036e46dc657b1061ddb1549
-        version: git+ssh://git@github.com/vlmbuyd/arche.git#46e9e17be83bda9c7036e46dc657b1061ddb1549(clean-css@5.3.3)(csso@5.0.5)(esbuild@0.28.1)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@26.1.2)(typescript@7.0.2))(postcss@8.5.25)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@10.2.2)(webpack-cli@7.2.2)
+        version: https://codeload.github.com/vlmbuyd/arche/tar.gz/46e9e17be83bda9c7036e46dc657b1061ddb1549(clean-css@5.3.3)(csso@5.0.5)(esbuild@0.28.1)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@26.1.2)(typescript@7.0.2))(postcss@8.5.25)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@10.2.2)(webpack-cli@7.2.2)
       copy-webpack-plugin:
         specifier: ^14.0.0
         version: 14.0.0(webpack@5.109.2)
@@ -3250,8 +3250,8 @@ packages:
     resolution: {integrity: sha512-KMReFUr0B4t+D+OBkjR3KYqvocp2XaSzO55UcB6mgQMd3KbcE+mWTyvVV7D/zsdEbNnV6acZUutkiHQXvTr1Rw==}
     engines: {node: '>= 8'}
 
-  arche@git+ssh://git@github.com/vlmbuyd/arche.git#46e9e17be83bda9c7036e46dc657b1061ddb1549:
-    resolution: {commit: 46e9e17be83bda9c7036e46dc657b1061ddb1549, repo: git@github.com:vlmbuyd/arche.git, type: git}
+  arche@https://codeload.github.com/vlmbuyd/arche/tar.gz/46e9e17be83bda9c7036e46dc657b1061ddb1549:
+    resolution: {gitHosted: true, integrity: sha512-0wZJeekikLa23hsv/rKkgtkxNpTFQfNh9Edhauw5GDyHXm8xW7AaMNLrKhDzCnJzp+xZLixiK7QnR2taxN7kCg==, tarball: https://codeload.github.com/vlmbuyd/arche/tar.gz/46e9e17be83bda9c7036e46dc657b1061ddb1549}
     version: 0.2.0
     engines: {node: '>=22.18'}
     hasBin: true
@@ -9727,7 +9727,7 @@ snapshots:
       normalize-path: 3.0.0
       picomatch: 2.3.2
 
-  arche@git+ssh://git@github.com/vlmbuyd/arche.git#46e9e17be83bda9c7036e46dc657b1061ddb1549(clean-css@5.3.3)(csso@5.0.5)(esbuild@0.28.1)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@26.1.2)(typescript@7.0.2))(postcss@8.5.25)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@10.2.2)(webpack-cli@7.2.2):
+  arche@https://codeload.github.com/vlmbuyd/arche/tar.gz/46e9e17be83bda9c7036e46dc657b1061ddb1549(clean-css@5.3.3)(csso@5.0.5)(esbuild@0.28.1)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@26.1.2)(typescript@7.0.2))(postcss@8.5.25)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@10.2.2)(webpack-cli@7.2.2):
     dependencies:
       '@babel/core': 8.0.1
       '@babel/preset-env': 8.0.2(@babel/core@8.0.1)
