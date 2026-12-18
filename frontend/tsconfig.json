@@ -24,7 +24,8 @@
       "@provider/*": ["./src/shared/provider/*"],
       "@hooks/*": ["./src/shared/hooks/*"],
       "@utils/*": ["./src/shared/utils/*"],
-      "@store/*": ["./src/shared/store/*"]
+      "@store/*": ["./src/shared/store/*"],
+      "@arche/*": ["./arche/*"]
     }
   }
 }

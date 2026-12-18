@@ -17,6 +17,7 @@
     "pr-content": "node scripts/create-pr-content.mjs",
     "commit": "node scripts/commit.mjs",
     "explain-diff": "node scripts/explain-diff.mjs",
+    "arche": "webpack serve --config arche/build/webpack.arche.config.js --mode development",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:qa": "node --test scripts/qa-link.test.mjs",
