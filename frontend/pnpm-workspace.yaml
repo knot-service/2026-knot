@@ -1,6 +1,7 @@
 allowBuilds:
   # arche는 GitHub에서 받아 설치하며 배포본을 빌드해요. 고정한 커밋을 바꾸면 이 키도 같이 바꿔요
-  arche@https://codeload.github.com/vlmbuyd/arche/tar.gz/46e9e17be83bda9c7036e46dc657b1061ddb1549: true
+  arche@https://codeload.github.com/vlmbuyd/arche/tar.gz/46e9e17be83bda9c7036e46dc657b1061ddb1549: set this to true or false
+  arche@https://codeload.github.com/vlmbuyd/arche/tar.gz/5a36fdecfcce1edd4de2ce7199e245300cd75d38: true
   core-js: false
   esbuild: true
   msw: false
