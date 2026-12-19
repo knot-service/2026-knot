@@ -40,7 +40,7 @@
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
-    "arche": "github:vlmbuyd/arche#5a36fdecfcce1edd4de2ce7199e245300cd75d38",
+    "arche": "github:vlmbuyd/arche#db6b1fcdfaa9ef288ea9cee44c0dc06359cd8e55",
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.4",
     "fake-indexeddb": "^6.2.7",
