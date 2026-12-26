@@ -42,7 +42,7 @@ async function openHomeWithoutRecording(page: Page) {
 async function measureExpand(page: Page) {
   return page.evaluate(async () => {
     const field = document.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="무엇이든 요청하세요"]',
+      'textarea[aria-label="팀 문서와 회의 기록에서 찾아보세요"]',
     )!;
     const dock = field.closest("form")!;
 
@@ -100,7 +100,7 @@ test.describe("독 펼침 레이아웃", () => {
     page,
   }) => {
     await openHomeWithoutRecording(page);
-    const field = page.getByRole("textbox", { name: "무엇이든 요청하세요" });
+    const field = page.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
     await page.getByRole("button", { name: "무엇이든 요청하기" }).click();
     await field.fill(PRESERVED_MESSAGE);
     await page.mouse.click(10, 300);

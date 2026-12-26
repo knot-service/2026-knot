@@ -5,7 +5,9 @@ import useSearchAnswerControl from "@hooks/domain/search/useSearchAnswerControl"
 import useSearchAnswerStatus from "@hooks/domain/search/useSearchAnswerStatus";
 import useWorkspaceNav from "@hooks/domain/workspace/useWorkspaceNav";
 import { useToast } from "@provider/context/toastContext";
+import { useSearchDraftStore } from "@store/searchDraftStore";
 import { captureAnalyticsEvent } from "@utils/captureAnalyticsEvent";
+import { getQuestionSendFailureToast } from "@utils/getQuestionSendFailureToast";
 import {
   useCallback,
   useEffect,
@@ -33,7 +35,7 @@ import { useTypeToStartChat } from "./useTypeToStartChat";
  * 질문은 홈·탐색 어디서든 이 자리에서 바로 보냅니다. 탐색 대화 화면이면 그 대화에 이어 묻고, 아니면 새 대화를 시작해요.
  * 새 대화는 서버가 접수하면 그 대화 주소로 옮겨 가요(`useSearchAnswerControl`).
  * 보내면 입력창을 바로 비우고, 접수 전에 거절되면 보낸 질문을 되돌려 다시 보낼 수 있게 하고 오류 토스트로 알려요(SEARCH-R4).
- * 답변을 기다리거나 받는 중에는 보내지 않아요(SEARCH-R6).
+ * 답변을 기다리거나 받는 중에는 보내지 않아요(SEARCH-R6). 받는 중에는 답변을 중지할 수 있고, 중지하지 못하면 토스트로 알려요(SEARCH-R7).
  *
  * 접힌 독이 펼쳐지면 버튼으로 열었는지, 글자를 쳐서 열었는지를 사용 기록(`dock_chat_opened`)으로 남겨요.
  */
@@ -41,13 +43,17 @@ export const useWorkspaceDock = () => {
   const { workspaceId } = useParams();
   const { conversationId } = useConversationId();
   const { isChatActive } = useWorkspaceNav();
-  const { sendQuestion } = useSearchAnswerControl();
-  const { isAnswerPending } = useSearchAnswerStatus();
+  const { sendQuestion, stopAnswer } = useSearchAnswerControl();
+  const { isAnswerPending, isStreaming } = useSearchAnswerStatus();
+  const draft = useSearchDraftStore((state) => state.draft);
+  const clearDraft = useSearchDraftStore((state) => state.clear);
   const { show } = useToast();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isExpandedByUser, setIsExpandedByUser] = useState(false);
   const [message, setMessage] = useState("");
+  /** 중지를 요청하고 서버의 응답을 기다리는 중. 그동안 다시 누르지 못하게 해요 */
+  const [isStopping, setIsStopping] = useState(false);
   /** 커서를 입력창으로 옮겨 달라고 요청한 횟수. 값이 바뀔 때마다 한 번씩 옮겨요 */
   const [focusRequestCount, setFocusRequestCount] = useState(0);
 
@@ -61,6 +67,15 @@ export const useWorkspaceDock = () => {
   }, [focusRequestCount]);
 
   const requestFocus = () => setFocusRequestCount((prev) => prev + 1);
+
+  // 대화 칸이 맡긴 질문(고쳐 묻기, 접수되지 않은 추천 질문)을 입력창에 채워요. 이미 적던 글이 있으면 지우지 않고 커서만 옮겨요
+  useEffect(() => {
+    if (draft === null) return;
+
+    setMessage((prev) => (prev.trim() === "" ? draft : prev));
+    setFocusRequestCount((prev) => prev + 1);
+    clearDraft();
+  }, [draft, clearDraft]);
 
   const collapse = () => setIsExpandedByUser(false);
 
@@ -128,7 +143,7 @@ export const useWorkspaceDock = () => {
     // 버튼을 눌러 보냈다면 커서가 버튼에 가 있으므로 이어서 적을 수 있게 되돌려 놔요
     requestFocus();
 
-    const { isAcceptFailed } = await sendQuestion({
+    const { isAcceptFailed, acceptError } = await sendQuestion({
       workspaceId: Number(workspaceId),
       conversationId,
       content: question,
@@ -137,7 +152,23 @@ export const useWorkspaceDock = () => {
     if (!isAcceptFailed) return;
 
     setMessage(question);
-    show(TOAST_MESSAGES.QUESTION_SEND_FAILED);
+    show(getQuestionSendFailureToast(acceptError));
+  };
+
+  const handleStop = async () => {
+    if (isStopping || !workspaceId) return;
+
+    setIsStopping(true);
+    const { isStopFailed } = await stopAnswer({ workspaceId: Number(workspaceId) });
+    setIsStopping(false);
+
+    if (isStopFailed) {
+      show(TOAST_MESSAGES.ANSWER_STOP_FAILED);
+      return;
+    }
+
+    // 누른 중지 버튼이 보내기로 바뀌며 사라져요. 커서를 입력창으로 옮겨 바로 다시 물을 수 있게 해요
+    requestFocus();
   };
 
   return {
@@ -148,10 +179,13 @@ export const useWorkspaceDock = () => {
     isExpandedByScreen: isChatActive,
     message,
     canSubmit,
+    isStreaming,
+    isStopping,
     handleExpand,
     handleChange,
     handleKeyDown,
     handleSubmit,
+    handleStop,
   };
 };
 
