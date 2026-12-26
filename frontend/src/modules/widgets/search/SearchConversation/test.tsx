@@ -853,6 +853,96 @@ describe("SearchConversation", () => {
     expect(screen.queryByText("답변이 도착했어요")).not.toBeInTheDocument();
   });
 
+  describe("답변 끝 따라가기", () => {
+    /** 답변 끝이 화면 아래에 있는 채로 받는 중인 답변을 그리고, 이동 버튼을 눌러 따라가게 해요 */
+    const followStreamingAnswer = async ({ pressWith }: { pressWith: "mouse" | "keyboard" }) => {
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          constructor(private callback: IntersectionObserverCallback) {}
+          observe() {
+            this.callback(
+              [
+                {
+                  isIntersecting: false,
+                  boundingClientRect: { top: 900 },
+                  rootBounds: { bottom: 600 },
+                } as IntersectionObserverEntry,
+              ],
+              {} as IntersectionObserver,
+            );
+          }
+          disconnect() {}
+        },
+      );
+      const { store, controller } = startAcceptedAnswer();
+      const sendText = (text: string) =>
+        act(() =>
+          store.applyEvent(controller, {
+            event: "delta",
+            data: new SearchStreamDeltaDto({ answerMessageId: 1002, text }),
+          }),
+        );
+      sendText("받은 글");
+      renderConversation();
+      await screen.findByText(questions[0].content);
+      await screen.findByText("받은 글");
+
+      const button = await screen.findByRole("button", { name: JUMP_BUTTON });
+      if (pressWith === "keyboard") button.focus();
+      const isFocusMovable = fireEvent.mouseDown(button);
+      fireEvent.click(button);
+
+      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+      const root = screen.getByRole("main");
+      /** 본문의 높이와 위치를 바꾸고 스크롤됐다고 알려요. 보이는 높이는 600이에요 */
+      const scrollTo = ({ scrollTop, scrollHeight }: { scrollTop: number; scrollHeight: number }) => {
+        Object.defineProperties(root, {
+          clientHeight: { value: 600, configurable: true },
+          scrollHeight: { value: scrollHeight, configurable: true },
+          scrollTop: { value: scrollTop, configurable: true, writable: true },
+        });
+        fireEvent.scroll(root);
+      };
+      scrollTo({ scrollTop: 1400, scrollHeight: 2000 });
+
+      return { sendText, scrollTo, scrollIntoView, isFocusMovable };
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("본문이 짧아져 바닥까지 끌려 내려온 것은 위로 스크롤한 것으로 보지 않고 계속 따라간다", async () => {
+      const { sendText, scrollTo, scrollIntoView } = await followStreamingAnswer({ pressWith: "mouse" });
+
+      scrollTo({ scrollTop: 1379, scrollHeight: 1979 });
+      sendText(" 더 온 글");
+      await screen.findByText("받은 글 더 온 글");
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "end" });
+    });
+
+    it("위로 스크롤하면 바로 멈추고 더 따라가지 않는다", async () => {
+      const { sendText, scrollTo, scrollIntoView } = await followStreamingAnswer({ pressWith: "mouse" });
+
+      scrollTo({ scrollTop: 1300, scrollHeight: 2000 });
+      sendText(" 더 온 글");
+      await screen.findByText("받은 글 더 온 글");
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("이동 버튼을 마우스로 누르면 포커스를 가져오지 않고, 키보드로 누르면 그 답변으로 옮긴다", async () => {
+      const { isFocusMovable } = await followStreamingAnswer({ pressWith: "keyboard" });
+      const turns = screen.getAllByRole("article");
+
+      // mousedown의 기본 동작을 막아 입력창의 포커스가 그대로예요
+      expect(isFocusMovable).toBe(false);
+      expect(turns[turns.length - 1]).toHaveFocus();
+    });
+  });
+
   it("'기록 N개에서 찾았어요'를 누르면 그 답변의 찾은 기록을 연다 (SEARCH-R2)", async () => {
     const { router } = renderConversation();
     const [, answer] = answersWithEvidence;

@@ -1,19 +1,26 @@
 import styled from "@emotion/styled";
 import { DOCK_GROWTH } from "@primitives/layout/DockColumn";
+import type { MouseEvent } from "react";
 
 import ChevronDownIcon from "@/assets/icons/chevronDown.svg";
 
 interface JumpToLatestButtonProps {
-  onClick: () => void;
+  /** 버튼에 포커스가 있었는지를 함께 넘겨요. 버튼은 곧 사라지므로 포커스를 옮길 곳이 필요해요 */
+  onJump: (params: { isButtonFocused: boolean }) => void;
 }
 
 /**
  * 마지막 답변의 끝이 화면 아래에 있을 때 독 위에 떠 있는 버튼.
+ *
+ * 마우스나 손가락으로 누르면 포커스를 가져오지 않아, 입력창에 적던 글을 그대로 이어 적을 수 있어요.
  */
-export default function JumpToLatestButton({ onClick }: JumpToLatestButtonProps) {
+export default function JumpToLatestButton({ onJump }: JumpToLatestButtonProps) {
+  const handleClick = (e: MouseEvent<HTMLButtonElement>) =>
+    onJump({ isButtonFocused: document.activeElement === e.currentTarget });
+
   return (
     <Slot>
-      <Button type="button" onClick={onClick}>
+      <Button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleClick}>
         최신 답변으로 이동
         <ChevronDownIcon size={12} aria-hidden="true" />
       </Button>

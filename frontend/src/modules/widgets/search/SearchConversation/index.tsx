@@ -150,7 +150,7 @@ export default function SearchConversation() {
         />
       ))}
 
-      {isEndBelow && <JumpToLatestButton onClick={jumpToEnd} />}
+      {isEndBelow && <JumpToLatestButton onJump={jumpToEnd} />}
 
       <HiddenStatus message={announcement} />
     </TurnList>

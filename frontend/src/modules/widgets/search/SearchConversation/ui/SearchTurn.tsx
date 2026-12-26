@@ -108,6 +108,7 @@ const DOCK_SPACE = "7rem"; /* 112px */
  */
 const Container = styled.article<{ $isAnchored: boolean }>`
   scroll-margin-top: ${ANCHOR_TOP_GAP};
+  outline: none; /* 이동 버튼이 넘긴 포커스를 받을 뿐 누를 수 있는 곳이 아니에요 */
 
   article + & {
     min-height: ${({ $isAnchored }) =>
