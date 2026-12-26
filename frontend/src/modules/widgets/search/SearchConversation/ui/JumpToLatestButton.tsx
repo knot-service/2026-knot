@@ -1,4 +1,5 @@
 import styled from "@emotion/styled";
+import { DOCK_GROWTH } from "@primitives/layout/DockColumn";
 
 import ChevronDownIcon from "@/assets/icons/chevronDown.svg";
 
@@ -23,7 +24,7 @@ export default function JumpToLatestButton({ onClick }: JumpToLatestButtonProps)
 /** 높이를 차지하지 않아 버튼이 나타나고 사라져도 대화가 밀리지 않아요 */
 const Slot = styled.div`
   position: sticky;
-  bottom: 6.5rem; /* 104px, 독(28px + 60px) 위 16px */
+  bottom: calc(6.5rem + ${DOCK_GROWTH}); /* 104px, 독(28px + 60px) 위 16px */
   display: flex;
   align-items: flex-end;
   justify-content: center;

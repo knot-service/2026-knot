@@ -1,6 +1,7 @@
 import { MEDIA_QUERY } from "@constants/breakpoint";
 import styled from "@emotion/styled";
 import useOpenedEvidenceMessage from "@hooks/domain/search/useOpenedEvidenceMessage";
+import { DOCK_GROWTH } from "@primitives/layout/DockColumn";
 import ChatBubble from "@primitives/ui/ChatBubble";
 import ChatMarkdown from "@primitives/ui/ChatMarkdown";
 import EvidenceButton from "@primitives/ui/EvidenceButton";
@@ -96,7 +97,7 @@ export default memo(SearchTurn);
 
 /** 새 질문이 놓이는 자리와 본문 위 끝(GNB 아래) 사이의 간격 */
 const ANCHOR_TOP_GAP = "1.5rem"; /* 24px */
-/** 대화 아래의 독 자리. 탐색 화면(`ChatPage`)의 아래 여백과 같아요 */
+/** 대화 아래의 독 자리. 독이 자란 높이를 더하면 탐색 화면(`ChatPage`)의 아래 여백과 같아요 */
 const DOCK_SPACE = "7rem"; /* 112px */
 
 /**
@@ -111,7 +112,7 @@ const Container = styled.article<{ $isAnchored: boolean }>`
   article + & {
     min-height: ${({ $isAnchored }) =>
       $isAnchored
-        ? `calc(100dvh - 4.25rem - ${ANCHOR_TOP_GAP} - ${DOCK_SPACE})` /* 68px, GNB */
+        ? `calc(100dvh - 4.25rem - ${ANCHOR_TOP_GAP} - ${DOCK_SPACE} - ${DOCK_GROWTH})` /* 68px, GNB */
         : "auto"};
   }
 
@@ -119,7 +120,7 @@ const Container = styled.article<{ $isAnchored: boolean }>`
     article + & {
       min-height: ${({ $isAnchored }) =>
         $isAnchored
-          ? `calc(100dvh - 3.75rem - ${ANCHOR_TOP_GAP} - ${DOCK_SPACE})` /* 60px, 모바일 GNB */
+          ? `calc(100dvh - 3.75rem - ${ANCHOR_TOP_GAP} - ${DOCK_SPACE} - ${DOCK_GROWTH})` /* 60px, 모바일 GNB */
           : "auto"};
     }
   }
@@ -158,4 +159,6 @@ const Actions = styled.div`
 const AnswerEnd = styled.div`
   height: 1px;
   scroll-margin-bottom: ${DOCK_SPACE};
+  /* 독이 자란 만큼 표식도 내려, 가려졌는지 재는 자리와 옮겨 갈 자리가 함께 맞아요 */
+  transform: translateY(${DOCK_GROWTH});
 `;

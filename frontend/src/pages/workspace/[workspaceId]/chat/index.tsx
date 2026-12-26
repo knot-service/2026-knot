@@ -1,5 +1,5 @@
 import styled from "@emotion/styled";
-import DockColumn from "@primitives/layout/DockColumn";
+import DockColumn, { DOCK_GROWTH } from "@primitives/layout/DockColumn";
 
 import SearchConversation from "@widgets/search/SearchConversation";
 
@@ -39,5 +39,6 @@ export default function ChatPage() {
 const Root = styled.div`
   display: grid;
   min-height: 100%;
-  padding-bottom: 7rem; /* 112px — 하단 독 자리 */
+  /* 112px — 하단 독 자리. 여러 줄을 적어 독이 자라면 그만큼 늘어나요 */
+  padding-bottom: calc(7rem + ${DOCK_GROWTH});
 `;
