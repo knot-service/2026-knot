@@ -115,6 +115,7 @@ const IDLE_STATE: SearchAnswerState = {
   stage: null,
   excludedDocumentCount: 0,
   failedCode: null,
+  isRetry: false,
   controller: null,
   entry: "dock",
 };
@@ -151,6 +152,7 @@ export const useSearchAnswerStore = create<
         conversationId,
         questionMessageId: retryOf?.questionMessageId ?? null,
         answerMessageId: retryOf?.answerMessageId ?? null,
+        isRetry: retryOf !== undefined,
         controller,
         entry,
       });

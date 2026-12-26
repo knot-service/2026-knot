@@ -39,6 +39,7 @@ import ChatListIcon from "@/assets/icons/chatList.svg";
 import SidebarIcon from "@/assets/icons/sidebar.svg";
 
 import { WORKSPACE_DOCK_RAIL_ID } from "./constants/dockRail";
+import { useDockGrowth } from "./model/useDockGrowth";
 import { useTabScreenMotion } from "./model/useTabScreenMotion";
 import { useTranscriptScrollAnalytics } from "./model/useTranscriptScrollAnalytics";
 import type { DockedPanelName } from "./types/dockedPanel";
@@ -113,6 +114,8 @@ export default function WorkspaceLayout() {
   useOpenEvidenceOnAnswerComplete();
   // 화면은 창이 아니라 본문 안에서 스크롤돼서, 화면을 옮길 때 본문의 스크롤 위치를 맞춰요
   const { scrollRef: mainRef } = useScrollRestoration();
+  // 여러 줄을 적어 독이 자라면 그만큼 본문의 아래 여백을 늘려 답변 끝이 가려지지 않게 해요
+  const { contentRef, dockRef } = useDockGrowth();
   // 탭을 옮기면 본문만 탭 방향에서 살짝 들어와요. GNB, 독, 양옆 패널은 그대로예요
   useTabScreenMotion({ screenRootRef: mainRef, activeTabIndex });
 
@@ -212,7 +215,7 @@ export default function WorkspaceLayout() {
       <Body>
         <DockRail id={WORKSPACE_DOCK_RAIL_ID} />
 
-        <Content>
+        <Content ref={contentRef}>
           {/* 사용 기록의 스크롤 깊이는 창이 아니라 이 본문을 재요(ANALYTICS_SCROLL_ROOT_ATTRIBUTE) */}
           <Main ref={mainRef} data-analytics-scroll-root aria-busy={!isReady}>
             {isReady ? (
@@ -224,7 +227,7 @@ export default function WorkspaceLayout() {
 
           <DockSlot>
             <ToastViewport placement="inline" />
-            <DockWrapper>
+            <DockWrapper ref={dockRef}>
               <WorkspaceDock />
             </DockWrapper>
           </DockSlot>

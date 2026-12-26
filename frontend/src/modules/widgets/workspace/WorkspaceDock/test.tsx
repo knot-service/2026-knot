@@ -30,6 +30,7 @@ import { http, HttpResponse } from "msw";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { useRecordingStore } from "@store/recordingStore";
 import { useSearchAnswerStore } from "@store/searchAnswerStore";
+import { useSearchDraftStore } from "@store/searchDraftStore";
 import { captureAnalyticsEvent } from "@utils/captureAnalyticsEvent";
 import { formatRecordingTime } from "@utils/formatRecordingTime";
 import { getRecordingStartProof } from "@utils/recordingControlProof";
@@ -236,7 +237,7 @@ const isDockExpanded = () =>
 const expandDock = () => {
   fireEvent.click(screen.getByRole("button", { name: "무엇이든 요청하기" }));
 
-  return screen.getByRole("textbox", { name: "무엇이든 요청하세요" });
+  return screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
 };
 
 describe("WorkspaceDock", () => {
@@ -258,7 +259,7 @@ describe("WorkspaceDock", () => {
   /** 펼친 입력창에 질문을 적어 보내기를 눌러요 */
   const sendQuestion = async (question = QUESTION) => {
     fireEvent.change(
-      screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       { target: { value: question } },
     );
     await act(async () => {
@@ -318,7 +319,7 @@ describe("WorkspaceDock", () => {
     await sendQuestion();
 
     expect(
-      screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
     ).toHaveValue("");
   });
 
@@ -377,12 +378,86 @@ describe("WorkspaceDock", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+        screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       ).toHaveValue(QUESTION),
     );
     expect(
-      await screen.findByText(TOAST_MESSAGES.QUESTION_SEND_FAILED.message),
+      await screen.findByText(TOAST_MESSAGES.QUESTION_ACCESS_DENIED.message),
     ).toBeInTheDocument();
+  });
+
+  it("접수를 기다리는 동안 새로 적은 글은 질문이 거절돼도 지우지 않고 뒤에 이어 둔다 (SEARCH-R4)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let reject = () => {};
+    const rejected = new Promise<void>((resolve) => {
+      reject = resolve;
+    });
+    mockServer.use(
+      http.post(SEARCH_CONVERSATIONS_PATH, async () => {
+        await rejected;
+        return HttpResponse.json(null, { status: 503 });
+      }),
+    );
+    renderDock(CHAT_PATH);
+    await sendQuestion();
+    const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
+
+    fireEvent.change(field, { target: { value: "그사이 적은 글" } });
+    await act(async () => reject());
+
+    await waitFor(() => expect(field).toHaveValue(`${QUESTION}\n그사이 적은 글`));
+  });
+
+  describe("한글 조립 중에 누른 키 (SEARCH-R6)", () => {
+    // Safari는 조립을 끝낸 뒤에 keydown을 보내 isComposing이 false예요
+    const COMPOSING_KEYS = [
+      ["Chrome", { isComposing: true, keyCode: 229 }],
+      ["Safari", { isComposing: false, keyCode: 229 }],
+    ] as const;
+
+    it.each(COMPOSING_KEYS)("%s에서 글자를 확정하는 Enter로는 보내지 않는다", async (_, init) => {
+      const paths = collectSearchQuestionPaths();
+      renderDock(CHAT_PATH);
+      const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
+      fireEvent.change(field, { target: { value: QUESTION } });
+
+      await act(async () => {
+        fireEvent.keyDown(field, { key: "Enter", ...init });
+      });
+      expect(field).toHaveValue(QUESTION);
+      expect(paths).toHaveLength(0);
+
+      await act(async () => {
+        fireEvent.keyDown(field, { key: "Enter", keyCode: 13 });
+      });
+      await waitFor(() => expect(paths).toHaveLength(1));
+    });
+
+    it.each(COMPOSING_KEYS)("%s에서 조립을 취소하는 Esc로는 적던 글을 지우지 않는다", (_, init) => {
+      renderDock(CHAT_PATH);
+      const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
+      fireEvent.change(field, { target: { value: QUESTION } });
+
+      fireEvent.keyDown(field, { key: "Escape", ...init });
+      expect(field).toHaveValue(QUESTION);
+
+      fireEvent.keyDown(field, { key: "Escape", keyCode: 27 });
+      expect(field).toHaveValue("");
+    });
+  });
+
+  it("대화 칸이 맡긴 질문은 입력창에 채우고, 이미 적던 글이 있으면 지우지 않는다", () => {
+    renderDock(CHAT_PATH);
+    const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
+
+    act(() => useSearchDraftStore.getState().fill("고쳐 물을 질문"));
+    expect(field).toHaveValue("고쳐 물을 질문");
+    expect(field).toHaveFocus();
+
+    fireEvent.change(field, { target: { value: "적던 글" } });
+    act(() => useSearchDraftStore.getState().fill("다른 질문"));
+    expect(field).toHaveValue("적던 글");
+    expect(useSearchDraftStore.getState().draft).toBeNull();
   });
 
   it("질문이 접수되면 전송 실패 토스트를 띄우지 않는다 (SEARCH-R4)", async () => {
@@ -392,7 +467,7 @@ describe("WorkspaceDock", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+        screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       ).toHaveValue(""),
     );
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -409,7 +484,7 @@ describe("WorkspaceDock", () => {
     await sendQuestion();
     await waitFor(() => expect(paths).toHaveLength(1));
     fireEvent.change(
-      screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       { target: { value: "다른 질문" } },
     );
     await act(async () => {
@@ -419,15 +494,84 @@ describe("WorkspaceDock", () => {
     expect(paths).toHaveLength(1);
     expect(screen.getByRole("button", { name: "보내기" })).toBeDisabled();
     expect(
-      screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
     ).toHaveValue("다른 질문");
+  });
+
+  describe("답변 중지 (SEARCH-R6, SEARCH-R7)", () => {
+    const STOP_PATH =
+      "*/api/v1/workspaces/:workspaceId/search/conversations/:conversationId/answers/:answerId/stop";
+
+    /** 저장소에 접수된 답변을 만들어 독을 받는 중으로 바꿔요 */
+    const startAnswer = () =>
+      act(() => {
+        const store = useSearchAnswerStore.getState();
+        store.resume({
+          question: QUESTION,
+          conversationId: 10,
+          questionMessageId: 1,
+          answerMessageId: 2,
+          text: "",
+        });
+      });
+
+    it("받는 동안 보내기 자리가 중지로 바뀌고, 누르면 서버의 생성을 멈춘 뒤 다시 보낼 수 있게 된다", async () => {
+      const stopped: unknown[] = [];
+      mockServer.use(
+        http.post(STOP_PATH, ({ params }) => {
+          stopped.push(params);
+          return HttpResponse.json({ answerId: 2, status: "STOPPED", content: "" });
+        }),
+      );
+      renderDock(CHAT_PATH);
+      startAnswer();
+      const { controller } = useSearchAnswerStore.getState();
+      expect(screen.queryByRole("button", { name: "보내기" })).not.toBeInTheDocument();
+
+      const stopButton = screen.getByRole("button", { name: "답변 중지" });
+      fireEvent.click(stopButton);
+      expect(stopButton).toBeDisabled();
+
+      expect(await screen.findByRole("button", { name: "보내기" })).toBeInTheDocument();
+      expect(stopped).toEqual([{ 0: expect.any(String), workspaceId: "1", conversationId: "10", answerId: "2" }]);
+      expect(useSearchAnswerStore.getState().status).toBe("STOPPED");
+      expect(controller?.signal.aborted).toBe(true);
+    });
+
+    it("이미 끝난 답변이면(409) 알리지 않고 도착하는 답변을 그대로 받는다", async () => {
+      mockServer.use(
+        http.post(STOP_PATH, () =>
+          HttpResponse.json({ code: "ANSWER_NOT_RUNNING", message: "" }, { status: 409 }),
+        ),
+      );
+      renderDock(CHAT_PATH);
+      startAnswer();
+      fireEvent.click(screen.getByRole("button", { name: "답변 중지" }));
+
+      await waitFor(() => expect(screen.getByRole("button", { name: "답변 중지" })).toBeEnabled());
+      expect(screen.queryByText(TOAST_MESSAGES.ANSWER_STOP_FAILED.message)).not.toBeInTheDocument();
+      expect(useSearchAnswerStore.getState().status).toBe("STREAMING");
+    });
+
+    it("중지하지 못하면 토스트로 알리고 다시 누를 수 있게 한다", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockServer.use(http.post(STOP_PATH, () => HttpResponse.json(null, { status: 500 })));
+      renderDock(CHAT_PATH);
+      startAnswer();
+      fireEvent.click(screen.getByRole("button", { name: "답변 중지" }));
+
+      expect(
+        await screen.findByText(TOAST_MESSAGES.ANSWER_STOP_FAILED.message),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "답변 중지" })).toBeEnabled();
+    });
   });
 
   it("탐색 화면에서는 처음부터 입력창이 열려 있다", () => {
     renderDock(CHAT_PATH);
 
     expect(
-      screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "무엇이든 요청하기" }),
@@ -450,11 +594,11 @@ describe("WorkspaceDock", () => {
 
   it("커서가 입력창 밖에 있을 때 글자 키를 누르면, 그 키가 입력창에 들어가도록 누르는 사이에 커서를 옮긴다", () => {
     renderDock();
-    screen.getByRole("textbox", { name: "무엇이든 요청하세요" }).blur();
+    screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }).blur();
 
     const { focusedWhilePressing, isDefaultKept } = pressKeyOutsideField("a");
 
-    const field = screen.getByRole("textbox", { name: "무엇이든 요청하세요" });
+    const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
     expect(focusedWhilePressing).toBe(field);
     expect(isDefaultKept).toBe(true);
   });
@@ -469,7 +613,7 @@ describe("WorkspaceDock", () => {
     pressKeyOutsideField("a");
 
     const reopenedField = screen.getByRole("textbox", {
-      name: "무엇이든 요청하세요",
+      name: "팀 문서와 회의 기록에서 찾아보세요",
     }) as HTMLTextAreaElement;
     expect(reopenedField.selectionStart).toBe(QUESTION.length);
     expect(reopenedField.selectionEnd).toBe(QUESTION.length);
@@ -617,7 +761,7 @@ describe("WorkspaceDock", () => {
 
     it("접힌 독에 글자가 들어와 펼치면 글자를 쳐서 열었다고 한 번만 남긴다", () => {
       renderDock();
-      const field = screen.getByRole("textbox", { name: "무엇이든 요청하세요" });
+      const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
 
       fireEvent.change(field, { target: { value: "ㅇ" } });
       fireEvent.change(field, { target: { value: "아" } });
@@ -633,7 +777,7 @@ describe("WorkspaceDock", () => {
       renderDock(CHAT_PATH);
 
       fireEvent.change(
-        screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+        screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
         { target: { value: QUESTION } },
       );
 
@@ -648,7 +792,7 @@ describe("WorkspaceDock", () => {
       renderDock();
 
       expect(
-        screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+        screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       ).toHaveFocus();
       expect(isDockExpanded()).toBe(false);
     });
@@ -656,7 +800,7 @@ describe("WorkspaceDock", () => {
     it("빈 곳을 눌러도 펼치지 않고 커서만 입력창에 둔다 (근거 없음)", () => {
       renderDock();
       const field = screen.getByRole("textbox", {
-        name: "무엇이든 요청하세요",
+        name: "팀 문서와 회의 기록에서 찾아보세요",
       });
 
       field.blur();
@@ -669,7 +813,7 @@ describe("WorkspaceDock", () => {
     it("글을 드래그해 고른 뒤에는 복사할 수 있게 커서를 옮기지 않는다 (근거 없음)", () => {
       renderDock();
       const field = screen.getByRole("textbox", {
-        name: "무엇이든 요청하세요",
+        name: "팀 문서와 회의 기록에서 찾아보세요",
       });
       const text = document.createElement("p");
       text.textContent = "답변 내용";
@@ -686,7 +830,7 @@ describe("WorkspaceDock", () => {
     it("글자가 들어오면 같은 입력창 그대로 펼친다 (근거 없음)", () => {
       renderDock();
       const field = screen.getByRole("textbox", {
-        name: "무엇이든 요청하세요",
+        name: "팀 문서와 회의 기록에서 찾아보세요",
       });
 
       // 입력기가 조립 중인 "ㅇ"도 입력으로 들어와요
@@ -694,7 +838,7 @@ describe("WorkspaceDock", () => {
 
       expect(isDockExpanded()).toBe(true);
       // 입력창이 바뀌면 조립 중이던 글자가 끊겨요
-      expect(screen.getByRole("textbox", { name: "무엇이든 요청하세요" })).toBe(
+      expect(screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" })).toBe(
         field,
       );
       expect(field).toHaveFocus();
@@ -749,7 +893,7 @@ describe("WorkspaceDock", () => {
     fireEvent.pointerDown(document.body);
 
     expect(
-      screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
     ).toBeInTheDocument();
   });
 
@@ -2191,7 +2335,7 @@ describe("파형으로 접힌 독", () => {
     await renderRecordingDock();
 
     fireEvent.change(
-      screen.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       { target: { value: "ㅇ" } },
     );
 

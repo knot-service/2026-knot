@@ -28,6 +28,7 @@ const sendingAnswer: SearchAnswer = {
   stage: null,
   excludedDocumentCount: 0,
   failedCode: null,
+  isRetry: false,
 };
 
 const streamingAnswer: SearchAnswer = {

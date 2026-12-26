@@ -10,6 +10,15 @@ export const DOCK_BOTTOM = "1.75rem"; /* 28px */
  */
 export const DOCK_HEIGHT = "3.75rem"; /* 60px */
 
+/** 펼친 독에 한 줄만 적었을 때의 높이. 여러 줄을 적으면 이보다 자라요 */
+export const DOCK_EXPANDED_HEIGHT_REM = 4; /* 64px */
+
+/** 여러 줄을 적은 독이 한 줄일 때보다 더 자란 높이를 담는 CSS 변수. 레이아웃이 재서 본문 영역에 넣어요 */
+export const DOCK_GROWTH_PROPERTY = "--dock-growth";
+
+/** 독이 자란 높이. 독에 가려지면 안 되는 자리가 이만큼 더 비켜요. 레이아웃 밖에서는 0이에요 */
+export const DOCK_GROWTH = `var(${DOCK_GROWTH_PROPERTY}, 0px)`;
+
 /** 독과 그 위 토스트 사이 간격 */
 export const DOCK_TOAST_GAP = "1rem"; /* 16px */
 

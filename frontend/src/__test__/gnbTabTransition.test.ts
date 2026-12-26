@@ -59,7 +59,7 @@ async function openWorkspace(page: Page, path = HOME_PATH) {
   await page.goto(path);
   await expect(page.getByRole("navigation", { name: NAV_LABEL })).toBeVisible();
   await expect(
-    page.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+    page.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
   ).toBeAttached();
   // 처음 그린 화면의 카드가 다 불러와져 본문이 더 바뀌지 않을 때까지 기다려요
   await page.waitForLoadState("networkidle");
@@ -83,7 +83,7 @@ async function measureTabTransition(page: Page, labels: string[]) {
     )!;
     const main = document.querySelector("main")!;
     const dock = document
-      .querySelector('textarea[aria-label="무엇이든 요청하세요"]')!
+      .querySelector('textarea[aria-label="팀 문서와 회의 기록에서 찾아보세요"]')!
       .closest("form")!;
     const indicator = nav.querySelector<HTMLElement>(":scope > span")!;
     const tabs = Array.from(nav.querySelectorAll("button"));

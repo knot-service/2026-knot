@@ -148,10 +148,10 @@ interface AnalyticsEventMap {
    */
   search_answer_result: {
     result: "completed" | "stopped" | "failed" | "accept_failed" | "unavailable";
-    /** 실패한 답변의 「다시 시도」로 보냈는지. #1141에서 그 버튼이 없어져 지금은 늘 `false`예요 */
+    /** 실패한 답변의 「다시 시도」로 보냈는지. 다시 보내도 될 수 있는 실패에만 그 버튼이 있어요 */
     is_retry: boolean;
-    /** 질문을 보낸 곳. 독의 입력창(`dock`) 또는 탐색 튜토리얼의 질문 종류 카드(`tutorial`)예요 */
-    entry: "dock" | "tutorial";
+    /** 질문을 보낸 곳. 독의 입력창(`dock`), 탐색 튜토리얼의 질문 종류 카드(`tutorial`), 빈 대화의 추천 질문(`suggestion`)이에요 */
+    entry: "dock" | "tutorial" | "suggestion";
     /** `failed`일 때만 있어요. 서버가 알려 준 실패 원인 코드예요. 예: `LLM_STREAM_FAILED` */
     failure_code?: string;
     is_first_question: boolean;

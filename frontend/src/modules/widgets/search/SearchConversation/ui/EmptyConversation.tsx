@@ -4,10 +4,13 @@ import { useSearchTutorialStore } from "@store/searchTutorialStore";
 import { captureAnalyticsEvent } from "@utils/captureAnalyticsEvent";
 import { useParams } from "react-router";
 
+import SuggestedQuestions from "./SuggestedQuestions";
+
 /**
- * 질문이 아직 없는 빈 대화에서 대화 칸 가운데에 띄우는 안내 문구.
+ * 질문이 아직 없는 빈 대화에서 대화 칸 가운데에 띄우는 안내와 추천 질문.
  *
- * 첫 질문을 보내기 전까지만 보이며, 무엇을 할 수 있는 화면인지 알려 줘요.
+ * 첫 질문을 보내기 전까지만 보이며, 무엇을 물을 수 있고 무엇은 못 하는 화면인지 알려 줘요.
+ * 추천 질문은 튜토리얼 마지막 단계의 질문 카드와 같은 질문이라, 튜토리얼이 떠 있는 동안에는 숨겨 두 번 보이지 않게 해요.
  * 아래 「탐색 사용법 보기」로 탐색 튜토리얼을 언제든 다시 볼 수 있어요(SEARCH-R22). 튜토리얼이 떠 있는 동안에는 숨겨요.
  */
 export default function EmptyConversation() {
@@ -26,11 +29,20 @@ export default function EmptyConversation() {
   return (
     <Container>
       <Title>무엇을 찾고 있나요?</Title>
-      <Description>모아 둔 문서에서 찾아 근거와 함께 답해요.</Description>
+      <Description>
+        팀 문서와 회의 기록에서 찾아 근거와 함께 답해요.
+        <br />
+        이름 바꾸기나 삭제 같은 작업은 대신할 수 없어요.
+      </Description>
       {!isTutorialActive && (
-        <ReplayButton type="button" onClick={handleReplay}>
-          탐색 사용법 보기
-        </ReplayButton>
+        <>
+          <Suggestions>
+            <SuggestedQuestions />
+          </Suggestions>
+          <ReplayButton type="button" onClick={handleReplay}>
+            탐색 사용법 보기
+          </ReplayButton>
+        </>
       )}
     </Container>
   );
@@ -58,6 +70,11 @@ const Title = styled.h2`
 const Description = styled.p`
   color: ${({ theme }) => theme.neutral[600]};
   ${({ theme }) => theme.text.body01};
+`;
+
+const Suggestions = styled.div`
+  width: 100%;
+  margin: 1.5rem 0 0.75rem; /* 24px 0 12px */
 `;
 
 const ReplayButton = styled.button`

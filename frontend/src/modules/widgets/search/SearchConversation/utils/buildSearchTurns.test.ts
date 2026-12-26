@@ -2,6 +2,7 @@ import type { SearchEvidenceDto, SearchMessageDto } from "@api/dto/search";
 import { describe, expect, it } from "vitest";
 
 import { buildSearchTurns } from "./buildSearchTurns";
+import { toSearchTurns } from "./toSearchTurns";
 
 const CONVERSATION_ID = 10;
 const QUESTION_MESSAGE_ID = 3;
@@ -47,6 +48,9 @@ const IDLE_ANSWER: AnswerState = {
   answerMessageId: null,
   text: "",
   evidences: [],
+  stage: null,
+  failedCode: null,
+  isRetry: false,
 };
 
 /** 지금 대화에서 질문을 보내 접수를 기다리는 저장소 상태 */
@@ -70,7 +74,7 @@ const streamingAnswer: AnswerState = {
 describe("buildSearchTurns", () => {
   it("보낸 질문이 없으면 저장된 턴만 돌려준다 (근거 없음)", () => {
     const turns = buildSearchTurns({
-      messages: savedMessages,
+      savedTurns: toSearchTurns(savedMessages),
       answer: IDLE_ANSWER,
       conversationId: CONVERSATION_ID,
     });
@@ -80,7 +84,7 @@ describe("buildSearchTurns", () => {
 
   it("새 대화에서 첫 질문의 접수를 기다리는 동안 질문만 있는 턴을 붙인다 (SEARCH-R6)", () => {
     const turns = buildSearchTurns({
-      messages: [],
+      savedTurns: [],
       answer: sendingAnswer(null),
     });
 
@@ -91,7 +95,7 @@ describe("buildSearchTurns", () => {
 
   it("이어 가는 대화에서 보낸 질문은 저장된 턴 뒤에 붙인다 (SEARCH-R6)", () => {
     const turns = buildSearchTurns({
-      messages: savedMessages,
+      savedTurns: toSearchTurns(savedMessages),
       answer: sendingAnswer(CONVERSATION_ID),
       conversationId: CONVERSATION_ID,
     });
@@ -104,12 +108,12 @@ describe("buildSearchTurns", () => {
 
   it("다른 대화에서 보낸 질문은 이 대화에 붙이지 않는다 (근거 없음)", () => {
     const otherConversation = buildSearchTurns({
-      messages: savedMessages,
+      savedTurns: toSearchTurns(savedMessages),
       answer: streamingAnswer,
       conversationId: CONVERSATION_ID + 1,
     });
     const firstQuestionElsewhere = buildSearchTurns({
-      messages: savedMessages,
+      savedTurns: toSearchTurns(savedMessages),
       answer: sendingAnswer(null),
       conversationId: CONVERSATION_ID,
     });
@@ -124,7 +128,7 @@ describe("buildSearchTurns", () => {
 
   it("생성 중인 턴의 답변은 저장소의 답변 메시지 ID·텍스트·상태·근거로 채운다 (SEARCH-R1)", () => {
     const turns = buildSearchTurns({
-      messages: savedMessages,
+      savedTurns: toSearchTurns(savedMessages),
       answer: streamingAnswer,
       conversationId: CONVERSATION_ID,
     });
@@ -139,11 +143,11 @@ describe("buildSearchTurns", () => {
 
   it("조회 결과에 생성 중인 질문·답변이 이미 있으면 빼고 저장소의 턴 하나만 맨 뒤에 둔다 (근거 없음)", () => {
     const turns = buildSearchTurns({
-      messages: [
+      savedTurns: toSearchTurns([
         ...savedMessages,
         message(QUESTION_MESSAGE_ID, "USER", "방금 보낸 질문"),
         message(ANSWER_MESSAGE_ID, "ASSISTANT", "저장된 데까지의 답", "STREAMING"),
-      ],
+      ]),
       answer: { ...streamingAnswer, status: "COMPLETED" },
       conversationId: CONVERSATION_ID,
     });
@@ -173,7 +177,7 @@ describe("buildSearchTurns", () => {
     };
 
     const turns = buildSearchTurns({
-      messages: [...savedMessages, ...failedTurnMessages, ...laterMessages],
+      savedTurns: toSearchTurns([...savedMessages, ...failedTurnMessages, ...laterMessages]),
       answer: retryingAnswer,
       conversationId: CONVERSATION_ID,
     });
@@ -189,16 +193,16 @@ describe("buildSearchTurns", () => {
 
   it("턴은 답변을 다시 요청할 때 쓰도록 질문 메시지 ID를 담는다. 접수 전 새 질문은 아직 없다 (SEARCH-R5)", () => {
     const savedTurns = buildSearchTurns({
-      messages: savedMessages,
+      savedTurns: toSearchTurns(savedMessages),
       answer: IDLE_ANSWER,
       conversationId: CONVERSATION_ID,
     });
     const [sendingTurn] = buildSearchTurns({
-      messages: [],
+      savedTurns: [],
       answer: sendingAnswer(null),
     });
     const streamingTurns = buildSearchTurns({
-      messages: savedMessages,
+      savedTurns: toSearchTurns(savedMessages),
       answer: streamingAnswer,
       conversationId: CONVERSATION_ID,
     });
@@ -212,15 +216,27 @@ describe("buildSearchTurns", () => {
 
   it("접수 전후로 생성 중인 턴의 key가 같다 (근거 없음)", () => {
     const [sendingTurn] = buildSearchTurns({
-      messages: [],
+      savedTurns: [],
       answer: sendingAnswer(null),
     });
     const [streamingTurn] = buildSearchTurns({
-      messages: [],
+      savedTurns: [],
       answer: { ...streamingAnswer, conversationId: CONVERSATION_ID },
       conversationId: CONVERSATION_ID,
     });
 
     expect(streamingTurn.key).toBe(sendingTurn.key);
+  });
+
+  it("답변 글이 이어지는 동안 지난 턴은 받은 객체 그대로 돌려준다", () => {
+    const savedTurns = toSearchTurns(savedMessages);
+
+    const [savedTurn] = buildSearchTurns({
+      savedTurns,
+      answer: { ...streamingAnswer, text: "흘러드는 답이 더 왔어요" },
+      conversationId: CONVERSATION_ID,
+    });
+
+    expect(savedTurn).toBe(savedTurns[0]);
   });
 });

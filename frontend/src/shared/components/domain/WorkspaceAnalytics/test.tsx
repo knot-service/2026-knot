@@ -194,7 +194,7 @@ const respondMessages = (items: object[]) => {
 /** 독에 질문을 적어 보내기를 눌러요 */
 const sendFromDock = async (question: string) => {
   fireEvent.change(
-    await screen.findByRole("textbox", { name: "무엇이든 요청하세요" }),
+    await screen.findByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
     { target: { value: question } },
   );
   await act(async () => {
@@ -562,7 +562,7 @@ describe("WorkspaceAnalytics의 탐색 사용 기록", () => {
       respondMessages([question, { ...answer, content: "", status: "FAILED", evidences: [] }]);
       renderWorkspaceAnalytics(CONVERSATION_PATH);
       await findInConversation("지금은 답변을 정리하기 어려워요. 질문을 조금 더 구체적으로 이어서 해주시면 도와드릴게요.");
-      expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "다시 시도" })).toBeEnabled();
       expect(getResultEvents()).toHaveLength(0);
     });
   });

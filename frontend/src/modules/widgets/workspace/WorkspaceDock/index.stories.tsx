@@ -97,10 +97,11 @@ const grantSilentMicrophone = () => {
  * - 처음 세 번의 방문 동안, 첫 사용 안내가 없을 때 채팅·녹음 버튼에 올리면 한 줄 안내가 버튼마다 두 번까지 떠요. 그 뒤로는 버튼의 입자 변신만 남아요.
  * - 말풍선은 읽기만 하는 안내라, 떠 있는 동안에도 그 아래의 독을 그대로 누를 수 있어요.
  * - 펼친 뒤 독 바깥을 누르거나 `Esc`를 누르면 다시 접혀요. 바깥을 눌러 접을 때는 적던 글을 지우지 않고 다시 열 때 그대로 돌려줘요. `Esc`는 글까지 비워요.
- * - `Enter`로 보내고 `Shift+Enter`로 줄을 바꿔요. 입력이 비어 있거나 앞 질문의 답변을 기다리거나 받는 중이면 보내기 버튼을 누를 수 없어요. 입력창은 다섯 줄까지 자라고 그보다 길면 안에서 스크롤해요.
+ * - `Enter`로 보내고 `Shift+Enter`로 줄을 바꿔요. 입력이 비어 있거나 앞 질문의 접수를 기다리는 중이면 보내기 버튼을 누를 수 없어요. 입력창은 다섯 줄까지 자라고 그보다 길면 안에서 스크롤해요.
  * - 질문은 어느 화면에서든 독이 바로 보내요. 보내면 입력창을 곧바로 비워요.
+ * - 답변을 받는 동안에는 보내기 자리가 중지 버튼으로 바뀌어요. 누르면 서버가 답변 만들기를 멈추고, 중지하지 못했으면 토스트로 알려요.
  * - 탐색 대화 화면에서 보내면 그 대화에 이어 묻고, 홈이나 새 대화 화면에서 보내면 새 대화를 시작해요. 서버가 질문을 받으면 그 대화 화면으로 옮겨 가요. 홈에서 보냈다면 뒤로 가기로 홈에 돌아올 수 있어요.
- * - 서버가 질문을 받기 전에 거절하면 보낸 질문을 입력창에 되돌려 다시 보낼 수 있게 하고, 오류 토스트 「질문을 보내지 못했어요. 잠시 후 다시 시도해 주세요.」로 알려요.
+ * - 서버가 질문을 받기 전에 거절하면 보낸 질문을 입력창에 되돌려 다시 보낼 수 있게 하고, 오류 토스트로 이유를 알려요. 인터넷 연결, 로그인, 권한, 앞 답변이 아직 진행 중인 경우처럼 할 일이 다르면 문구도 달라요.
  * - 펼친 폭은 탐색 대화 열과 같아요. 고정 패널을 뺀 남은 영역의 가운데에서 양옆 40px을 두고 최대 760px까지 늘어나요. 왼쪽 패널을 고정하면 대화 열과 함께 밀려요.
  * - 탐색 화면은 채팅이 곧 화면이라 독을 늘 펼쳐 둬요.
  * - 접혀 있을 때는 알약 대신 입자가 랜딩 문제 장면처럼 「무엇이든 요청하세요」 말풍선과 붉은 점이 든 녹음 알약을 이루어 떠 있어요. 녹음 중엔 랜딩 녹음 장면과 같은 청록 파형이 되고 아래에 시간이 떠요. 올리면 입자가 포인터를 피하고, 누르면 파동이 퍼진 뒤 입자가 채팅(말풍선 아이콘)과 녹음(구슬) 두 묶음으로 갈라지며 그 뒤에서 독이 나타나요. 포인터가 벗어나면 다시 그 모양으로 모여요. 캔버스를 못 쓰거나 움직임 줄이기 설정이면 입자 없이 늘 열린 독이에요.
@@ -217,7 +218,7 @@ export const WithQuestion: Story = {
       canvas.getByRole("button", { name: "무엇이든 요청하기" }),
     );
     await userEvent.type(
-      canvas.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      canvas.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       "지난주 회의에서 정해진 것만 뽑아 줘",
     );
   },
@@ -225,7 +226,7 @@ export const WithQuestion: Story = {
 
 /**
  * 질문을 보냈지만 서버가 받기 전에 거절한 상태예요. 보낸 질문을 입력창에 되돌리고 오류 토스트로 알려요.
- * 예: 연결이 끊겼거나 서버가 질문을 받지 못했을 때
+ * 예: 이 워크스페이스에서 탐색할 권한이 없을 때
  */
 export const QuestionSendFailed: Story = {
   parameters: {
@@ -252,7 +253,7 @@ export const QuestionSendFailed: Story = {
     const canvas = within(canvasElement);
 
     await userEvent.type(
-      canvas.getByRole("textbox", { name: "무엇이든 요청하세요" }),
+      canvas.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       "지난주 회의에서 정해진 것만 뽑아 줘",
     );
     await userEvent.click(canvas.getByRole("button", { name: "보내기" }));
@@ -267,6 +268,20 @@ export const OnChatScreen: Story = {
       type: "figma",
       url: "https://www.figma.com/design/jyDFCKX5AIztZessq4H7nQ/knot?node-id=1379-1834",
     },
+  },
+};
+
+/** 답변을 받는 중이에요. 보내기 자리가 중지 버튼으로 바뀌어, 필요 없는 답변을 끝까지 기다리지 않아도 돼요. */
+export const AnswerStreaming: Story = {
+  parameters: { initialPath: CHAT_PATH, docs: ISOLATED_DOCS },
+  beforeEach: () => {
+    useSearchAnswerStore.setState({
+      status: "STREAMING",
+      question: "지난주 회의에서 정해진 것만 뽑아 줘",
+      conversationId: 10,
+      questionMessageId: 1003,
+      answerMessageId: 1004,
+    });
   },
 };
 

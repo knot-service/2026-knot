@@ -59,6 +59,13 @@ export interface SearchAnswerEventsStream {
   evidences: SearchEvidenceItem[];
 }
 
+/** 답변 중지 응답. 답변 ID는 요청 경로에서 받아 채워요 */
+export interface SearchAnswerStop {
+  status: "STOPPED";
+  /** 중지할 때까지 저장된 본문. 서버는 답변을 다 만든 뒤 저장해서 보통 비어 있어요 */
+  content: string;
+}
+
 /** 탐색 메시지 하나 */
 export interface SearchMessage {
   id: number;

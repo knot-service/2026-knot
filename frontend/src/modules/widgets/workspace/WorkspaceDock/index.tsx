@@ -8,6 +8,7 @@ import { useSearchTutorialStore } from "@store/searchTutorialStore";
 import { useRef } from "react";
 
 import SendIcon from "@/assets/icons/send.svg";
+import StopIcon from "@/assets/icons/stop.svg";
 
 import { useDockHint } from "./model/useDockHint";
 import { useDockHoverGuide } from "./model/useDockHoverGuide";
@@ -70,6 +71,7 @@ const DOCK_EXPAND_DURATION = "0.44s";
  * 채팅이 곧 화면인 탐색에서는 접지 않고 늘 펼쳐 둬요.
  *
  * 질문은 어느 화면에서든 이 독이 바로 보내요. 새 대화는 서버가 접수하면 그 대화 화면으로 옮겨 가요.
+ * 답변을 받는 동안에는 보내기 자리가 「답변 중지」 버튼으로 바뀌어요(SEARCH-R6).
  * 접혀 있든 펼쳐 있든 회의 녹음(마이크) 슬롯을 두고, 누르면 마이크 권한을 받아 녹음을 시작해요.
  * 녹음 화면이 아닌 곳에서 녹음이 이어지고 있으면 마이크 자리에 녹음 칩을 둬요. 접힌 독에는 중지 버튼도 함께 둬요.
  *
@@ -93,6 +95,9 @@ export default function WorkspaceDock() {
     isExpandedByScreen,
     message,
     canSubmit,
+    isStreaming,
+    isStopping,
+    handleStop,
     handleExpand,
     handleChange,
     handleKeyDown,
@@ -198,8 +203,10 @@ export default function WorkspaceDock() {
           <MessageField
             ref={textareaRef}
             rows={1}
-            aria-label="무엇이든 요청하세요"
-            placeholder="무엇이든 요청하세요"
+            // 화면 키보드의 Enter 자리에 줄바꿈 대신 실제 동작인 보내기를 보여줘요
+            enterKeyHint="send"
+            aria-label="팀 문서와 회의 기록에서 찾아보세요"
+            placeholder="팀 문서와 회의 기록에서 찾아보세요"
             // 접힌 독에서는 보이지 않으므로 Tab으로 들르지 않아요
             tabIndex={isExpanded ? undefined : -1}
             value={tutorialDraft ?? message}
@@ -233,21 +240,32 @@ export default function WorkspaceDock() {
               />
             )}
 
-            <SubmitButton
-              type="submit"
-              aria-label="보내기"
-              disabled={!canSubmit}
-              data-send
-            >
-              <ParticleIcon
-                ref={sendIconRef}
-                draw={drawSendIcon}
-                size={16}
-                isOnDark={false}
+            {isStreaming ? (
+              <SubmitButton
+                type="button"
+                aria-label="답변 중지"
+                disabled={isStopping}
+                onClick={handleStop}
               >
-                <SendIcon size={16} />
-              </ParticleIcon>
-            </SubmitButton>
+                <StopIcon size={20} aria-hidden="true" />
+              </SubmitButton>
+            ) : (
+              <SubmitButton
+                type="submit"
+                aria-label="보내기"
+                disabled={!canSubmit}
+                data-send
+              >
+                <ParticleIcon
+                  ref={sendIconRef}
+                  draw={drawSendIcon}
+                  size={16}
+                  isOnDark={false}
+                >
+                  <SendIcon size={16} />
+                </ParticleIcon>
+              </SubmitButton>
+            )}
           </Controls>
         ) : (
           /* 녹음 파형으로 접혀 있을 때는 자리만 차지하고 키보드·낭독기에서 닿지 않아요. 입력창은 밖에 있어 어디서든 타이핑은 그대로예요 */
@@ -464,6 +482,10 @@ const MessageField = styled(Textarea)`
   animation: ${holdLines} ${DOCK_EXPAND_DURATION};
 
   &::placeholder {
+    /* 모바일처럼 좁은 독에서 안내 문구가 두 줄로 접히면 독이 커져, 한 줄로 두고 넘치면 줄여요 */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: ${({ theme }) => theme.neutral[400]};
   }
 

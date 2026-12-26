@@ -1,6 +1,7 @@
 import type {
   SearchAnswerEventsStream,
   SearchAnswerRetryStream,
+  SearchAnswerStop,
   SearchAnswerStream,
   SearchConversations,
   SearchMessages,
@@ -54,6 +55,33 @@ export const searchGeneralAnswerStreamResponse = {
   deltas: ["안녕하세요! 무엇을 도와드릴까요?"],
   evidences: [],
 } satisfies SearchAnswerStream;
+
+/** 제목, 목록, 코드가 섞인 긴 Markdown 답변이에요. 개발 서버에서 답변이 화면보다 길 때를 볼 때 써요. */
+export const SEARCH_MARKDOWN_ANSWER = `지난주 기획 회의에서 정한 것과 남은 것을 정리했어요.
+
+## 정한 것
+
+- **영어 준비 부담:** 발표는 한국어로 하고, 질문만 영어로 받기로 했어요.
+- **배포일(1차)**은 금요일 오후로 정했어요.
+  - 담당은 \`main\` 배포 권한이 있는 사람이 맡아요.
+  - 배포 전에 [체크리스트](https://example.com/checklist)를 확인해요.
+
+## 아직 정하지 않은 것
+
+1. 알림을 보낼 채널
+2. 녹음 파일을 *얼마나 오래* 보관할지
+3. 게시글 삭제 정책
+
+> 보관 기간은 비용을 확인한 뒤 다시 이야기하기로 했어요.
+
+### 다음에 할 일
+
+\`\`\`bash
+pnpm build
+pnpm test
+\`\`\`
+
+배포 전에 위 명령이 모두 통과하는지 확인하고, 결과를 팀 채널에 남기기로 했어요. 알림 채널은 다음 회의의 첫 안건이에요.`;
 
 /**
  * 첫 질문에 이어 보내는 후속 질문 응답이에요.
@@ -211,6 +239,12 @@ export const searchMessagesResponse = {
   hasPrevious: false,
   previousCursor: null,
 } satisfies SearchMessages;
+
+/** 만들고 있는 답변을 중지했을 때의 응답이에요. `answerId`는 핸들러가 요청 경로의 답변 ID로 채워요. */
+export const searchAnswerStopResponse = {
+  status: "STOPPED",
+  content: "",
+} satisfies SearchAnswerStop;
 
 const SECOND = 1000;
 const HOUR = 60 * 60 * SECOND;
