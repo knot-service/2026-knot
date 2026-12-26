@@ -94,9 +94,10 @@ export const stabilizeStreamingMarkdown = (content: string) => {
       : lines.join("\n");
   }
 
-  if (MARKER_ONLY_PATTERN.test(lastLine) && !FENCE_PATTERN.test(lastLine)) {
-    return previousLines.join("\n");
-  }
+  // 열린 코드 블록이 없는데 마지막 줄이 코드 기호면 방금 닫은 줄이에요. 다듬으면 닫는 기호가 깨져 코드로 보여요
+  if (FENCE_PATTERN.test(lastLine)) return content;
+
+  if (MARKER_ONLY_PATTERN.test(lastLine)) return previousLines.join("\n");
 
   return [...previousLines, stabilizeLine(lastLine)].join("\n");
 };

@@ -54,6 +54,19 @@ describe("stabilizeStreamingMarkdown", () => {
     expect(stabilizeStreamingMarkdown("```ts\nconst a = b * c")).toBe("```ts\nconst a = b * c");
   });
 
+  it("코드 블록을 닫는 줄이 다 온 순간에도 닫는 기호를 코드로 읽지 않는다", () => {
+    const answer = "```ts\nconst a = 1;\n```\n끝";
+
+    for (let length = answer.indexOf(";") + 1; length <= answer.length; length += 1) {
+      const [block] = parseChatBlocks(stabilizeStreamingMarkdown(answer.slice(0, length)));
+
+      expect(block, `${length}글자까지 받았을 때`).toMatchObject({
+        type: "codeBlock",
+        code: expect.stringMatching(/^const a = 1;\n?$/),
+      });
+    }
+  });
+
   it.each(["다 온 **굵은 글**과 `코드`예요.", "3 * 4 = 12", "*기울임* 뒤 글"])(
     "짝이 맞는 글 %j는 바꾸지 않는다",
     (source) => {
