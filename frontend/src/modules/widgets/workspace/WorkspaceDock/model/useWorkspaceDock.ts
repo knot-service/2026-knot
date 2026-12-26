@@ -154,7 +154,8 @@ export const useWorkspaceDock = () => {
 
     if (!isAcceptFailed) return;
 
-    setMessage(question);
+    // 접수를 기다리는 동안 새로 적은 글이 있으면 지우지 않고 뒤에 이어 둬요
+    setMessage((typed) => (typed.trim() === "" ? question : `${question}\n${typed}`));
     show(getQuestionSendFailureToast(acceptError));
   };
 

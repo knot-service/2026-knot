@@ -386,6 +386,28 @@ describe("WorkspaceDock", () => {
     ).toBeInTheDocument();
   });
 
+  it("접수를 기다리는 동안 새로 적은 글은 질문이 거절돼도 지우지 않고 뒤에 이어 둔다 (SEARCH-R4)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let reject = () => {};
+    const rejected = new Promise<void>((resolve) => {
+      reject = resolve;
+    });
+    mockServer.use(
+      http.post(SEARCH_CONVERSATIONS_PATH, async () => {
+        await rejected;
+        return HttpResponse.json(null, { status: 503 });
+      }),
+    );
+    renderDock(CHAT_PATH);
+    await sendQuestion();
+    const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
+
+    fireEvent.change(field, { target: { value: "그사이 적은 글" } });
+    await act(async () => reject());
+
+    await waitFor(() => expect(field).toHaveValue(`${QUESTION}\n그사이 적은 글`));
+  });
+
   describe("한글 조립 중에 누른 키 (SEARCH-R6)", () => {
     // Safari는 조립을 끝낸 뒤에 keydown을 보내 isComposing이 false예요
     const COMPOSING_KEYS = [

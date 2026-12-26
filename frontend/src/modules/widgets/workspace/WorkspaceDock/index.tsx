@@ -203,6 +203,8 @@ export default function WorkspaceDock() {
           <MessageField
             ref={textareaRef}
             rows={1}
+            // 화면 키보드의 Enter 자리에 줄바꿈 대신 실제 동작인 보내기를 보여줘요
+            enterKeyHint="send"
             aria-label="팀 문서와 회의 기록에서 찾아보세요"
             placeholder="팀 문서와 회의 기록에서 찾아보세요"
             // 접힌 독에서는 보이지 않으므로 Tab으로 들르지 않아요
