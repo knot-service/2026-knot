@@ -28,6 +28,7 @@ interface SearchTurnProps {
  * 실패한 답변은 검증되지 않은 글자 대신 이유에 맞는 안내와 할 수 있는 일을 보여줘요(SEARCH-R5).
  * 답변 글은 낭독기에 저절로 읽어 주지 않아요. 글이 올 때마다 끼어들지 않도록 진행과 끝은 대화 칸의 상태 문구가 알려요.
  * 중지한 답변은 그때까지 받은 글 아래에 중지했다고 알려요(SEARCH-R7).
+ * 서버가 검증을 마친 글만 보내므로 남겨도 돼요. 검증 전 글을 보내게 되면 중지할 때 숨겨야 해요.
  */
 function SearchTurn({ turn, endRef }: SearchTurnProps) {
   const { question, questionId, answer, live } = turn;
