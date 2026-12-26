@@ -386,6 +386,44 @@ describe("WorkspaceDock", () => {
     ).toBeInTheDocument();
   });
 
+  describe("한글 조립 중에 누른 키 (SEARCH-R6)", () => {
+    // Safari는 조립을 끝낸 뒤에 keydown을 보내 isComposing이 false예요
+    const COMPOSING_KEYS = [
+      ["Chrome", { isComposing: true, keyCode: 229 }],
+      ["Safari", { isComposing: false, keyCode: 229 }],
+    ] as const;
+
+    it.each(COMPOSING_KEYS)("%s에서 글자를 확정하는 Enter로는 보내지 않는다", async (_, init) => {
+      const paths = collectSearchQuestionPaths();
+      renderDock(CHAT_PATH);
+      const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
+      fireEvent.change(field, { target: { value: QUESTION } });
+
+      await act(async () => {
+        fireEvent.keyDown(field, { key: "Enter", ...init });
+      });
+      expect(field).toHaveValue(QUESTION);
+      expect(paths).toHaveLength(0);
+
+      await act(async () => {
+        fireEvent.keyDown(field, { key: "Enter", keyCode: 13 });
+      });
+      await waitFor(() => expect(paths).toHaveLength(1));
+    });
+
+    it.each(COMPOSING_KEYS)("%s에서 조립을 취소하는 Esc로는 적던 글을 지우지 않는다", (_, init) => {
+      renderDock(CHAT_PATH);
+      const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
+      fireEvent.change(field, { target: { value: QUESTION } });
+
+      fireEvent.keyDown(field, { key: "Escape", ...init });
+      expect(field).toHaveValue(QUESTION);
+
+      fireEvent.keyDown(field, { key: "Escape", keyCode: 27 });
+      expect(field).toHaveValue("");
+    });
+  });
+
   it("대화 칸이 맡긴 질문은 입력창에 채우고, 이미 적던 글이 있으면 지우지 않는다", () => {
     renderDock(CHAT_PATH);
     const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });

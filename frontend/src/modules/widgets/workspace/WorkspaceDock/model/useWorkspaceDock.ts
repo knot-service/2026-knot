@@ -19,6 +19,7 @@ import {
 } from "react";
 import { useParams } from "react-router";
 
+import { isComposingKey } from "../utils/isComposingKey";
 import { useKeepFieldFocused } from "./useKeepFieldFocused";
 import { useTypeToStartChat } from "./useTypeToStartChat";
 
@@ -121,13 +122,15 @@ export const useWorkspaceDock = () => {
       return;
     }
 
+    // 글자를 확정하는 Enter에 덜 적은 질문이 나가거나, 조립을 취소하는 Esc에 적던 글이 다 지워지지 않게 해요
+    if (isComposingKey(e.nativeEvent)) return;
+
     if (e.key === "Escape") {
       handleReset();
       return;
     }
 
     if (e.key !== "Enter" || e.shiftKey) return;
-    if (e.nativeEvent.isComposing) return; // 글자 조립 중일 때 폼 제출 막기
 
     e.preventDefault(); // "Enter" 입력 시 textarea 기본 동작(줄바꿈) 막기
     e.currentTarget.form?.requestSubmit();
