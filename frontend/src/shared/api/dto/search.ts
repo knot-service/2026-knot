@@ -5,6 +5,7 @@
  * - POST /api/v1/workspaces/{workspaceId}/search/conversations (SSE)
  * - POST /api/v1/workspaces/{workspaceId}/search/conversations/{conversationId}/questions (SSE)
  * - POST /api/v1/workspaces/{workspaceId}/search/conversations/{conversationId}/questions/{questionId}/retry (SSE)
+ * - POST /api/v1/workspaces/{workspaceId}/search/conversations/{conversationId}/answers/{answerId}/stop
  * - GET  /api/v1/workspaces/{workspaceId}/search/conversations/{conversationId}/messages
  */
 
@@ -422,6 +423,31 @@ export type SearchStreamEvent =
   | { event: "completed"; data: SearchStreamCompletedDto }
   | { event: "failed"; data: SearchStreamFailedDto }
   | { event: "stopped"; data: SearchStreamStoppedDto };
+
+// POST /api/v1/workspaces/{workspaceId}/search/conversations/{conversationId}/answers/{answerId}/stop
+
+/** 답변 중지의 서버 응답 모양 */
+export interface PostSearchAnswerStopResponseRaw {
+  answerId: number;
+  status: "STOPPED";
+  content: string;
+}
+
+/** 생성 중인 답변 중지 응답. 이미 중지된 답변이어도 같은 모양 */
+export class PostSearchAnswerStopResponseDto {
+  /** 중지한 답변 메시지 ID */
+  answerId: number;
+  /** 답변 메시지의 최종 상태. 항상 STOPPED */
+  status: "STOPPED";
+  /** 중지할 때까지 저장된 본문. 저장된 글이 없으면 빈 문자열 */
+  content: string;
+
+  constructor(raw: PostSearchAnswerStopResponseRaw) {
+    this.answerId = raw.answerId;
+    this.status = raw.status;
+    this.content = raw.content;
+  }
+}
 
 // GET /api/v1/workspaces/{workspaceId}/search/conversations/{conversationId}/messages
 

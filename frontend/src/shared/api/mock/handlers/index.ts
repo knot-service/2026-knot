@@ -29,6 +29,7 @@ import { workspaceRecordingsHandlers } from "./api/v1/workspaces/[workspaceId]/r
 import { recordingHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]";
 import { workspaceSearchConversationsHandlers } from "./api/v1/workspaces/[workspaceId]/search/conversations";
 import { workspaceSearchAnswerEventsHandlers } from "./api/v1/workspaces/[workspaceId]/search/conversations/[conversationId]/answers/[answerId]/events";
+import { workspaceSearchAnswerStopHandlers } from "./api/v1/workspaces/[workspaceId]/search/conversations/[conversationId]/answers/[answerId]/stop";
 import { workspaceSearchConversationMessagesHandlers } from "./api/v1/workspaces/[workspaceId]/search/conversations/[conversationId]/messages";
 import { workspaceSearchConversationQuestionsHandlers } from "./api/v1/workspaces/[workspaceId]/search/conversations/[conversationId]/questions";
 import { workspaceSearchAnswerRetryHandlers } from "./api/v1/workspaces/[workspaceId]/search/conversations/[conversationId]/questions/[questionId]/retry";
@@ -109,5 +110,6 @@ export const handlers = [
   ...workspaceSearchConversationQuestionsHandlers,
   ...workspaceSearchAnswerRetryHandlers,
   ...workspaceSearchAnswerEventsHandlers,
+  ...workspaceSearchAnswerStopHandlers,
   ...workspaceSearchConversationMessagesHandlers,
 ];
