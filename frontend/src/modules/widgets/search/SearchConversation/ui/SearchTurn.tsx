@@ -25,6 +25,7 @@ interface SearchTurnProps {
  * 첫 답변 글이 오기 전에는 답변 자리에 지금 단계를 알리는 문구를 두고, 글이 흐르기 시작하면 글이 그 자리를 이어받아요.
  * 끝난 답변 아래에는 찾은 기록을 여는 「기록 N개에서 찾았어요」(근거가 있을 때)와 「복사」 버튼을 둬요.
  * 실패한 답변은 검증되지 않은 글자 대신 이유에 맞는 안내와 할 수 있는 일을 보여줘요(SEARCH-R5).
+ * 답변 글은 낭독기에 저절로 읽어 주지 않아요. 글이 올 때마다 끼어들지 않도록 진행과 끝은 대화 칸의 상태 문구가 알려요.
  * 중지한 답변은 그때까지 받은 글 아래에 중지했다고 알려요(SEARCH-R7).
  */
 function SearchTurn({ turn, endRef }: SearchTurnProps) {
@@ -48,18 +49,14 @@ function SearchTurn({ turn, endRef }: SearchTurnProps) {
           <ChatBubble>{question}</ChatBubble>
         </QuestionRow>
 
-        {/* 새 글을 읽어 주려면 글이 오기 전부터 있어야 해서, 받는 턴에는 늘 둬요 */}
         {(live !== null || answer !== null) && !isFailed && (
-          <Answer aria-live={live ? "polite" : undefined}>
+          <Answer>
             {isWaiting && (
               <AnswerProgress isAccepted={answer !== null} stage={live?.stage ?? null} />
             )}
 
             {answer && hasContent && (
-              // 받는 동안에는 글자마다 읽지 않고, 다 받은 뒤 한 번에 읽게 해요
-              <div aria-busy={isStreaming}>
-                <ChatMarkdown content={answer.content} isStreaming={isStreaming} />
-              </div>
+              <ChatMarkdown content={answer.content} isStreaming={isStreaming} />
             )}
 
             {answer?.status === "STOPPED" && <StoppedText>답변을 중지했어요</StoppedText>}

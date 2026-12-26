@@ -299,8 +299,7 @@ describe("SearchConversation", () => {
       }),
     );
 
-    const progress = screen.getByText(GENERATING_TEXT);
-    expect(progress.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByText(GENERATING_TEXT)).toBeInTheDocument();
     expect(screen.queryByText(SEARCHING_TEXT)).not.toBeInTheDocument();
   });
 
@@ -620,6 +619,9 @@ describe("SearchConversation", () => {
 
     expect(writeText).toHaveBeenCalledWith(answers[0].content);
     expect(screen.getByRole("button", { name: "복사됨" })).toBe(copyButtons[0]);
+    // 버튼 글이 「복사」로 돌아올 때 다시 읽지 않도록, 버튼이 아니라 따로 둔 상태 문구로 알려요
+    expect(screen.getByText("답변을 복사했어요")).toHaveAttribute("role", "status");
+    expect(copyButtons[0].querySelector("[aria-live]")).toBeNull();
     vi.unstubAllGlobals();
   });
 
@@ -807,6 +809,48 @@ describe("SearchConversation", () => {
     notifyEndAt(500);
     expect(screen.queryByRole("button", { name: JUMP_BUTTON })).not.toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  it("낭독기에는 답변 글이 아니라 머문 진행 단계와 도착만 알린다", async () => {
+    const { store, controller } = startAcceptedAnswer();
+    renderConversation();
+    await screen.findByText(questions[0].content);
+    /** 상태 문구가 읽어 준 순서 */
+    const announced: string[] = [];
+    const status = screen.getAllByRole("status").slice(-1)[0];
+    const observer = new MutationObserver(() => {
+      if (status.textContent) announced.push(status.textContent);
+    });
+    observer.observe(status, { childList: true, characterData: true, subtree: true });
+
+    act(() =>
+      store.applyEvent(controller, {
+        event: "progress",
+        data: new SearchStreamProgressDto({ stage: "GENERATING" }),
+      }),
+    );
+    await waitFor(() => expect(status).toHaveTextContent(GENERATING_TEXT), { timeout: 2000 });
+
+    act(() =>
+      store.applyEvent(controller, {
+        event: "delta",
+        data: new SearchStreamDeltaDto({ answerMessageId: 1002, text: "흘러드는 답" }),
+      }),
+    );
+    expect((await screen.findByText("흘러드는 답")).closest("[aria-live], [role='status']")).toBeNull();
+
+    act(() => store.settle(controller, "COMPLETED"));
+    await waitFor(() => expect(announced).toEqual([GENERATING_TEXT, "답변이 도착했어요"]));
+    observer.disconnect();
+  });
+
+  it("다른 화면에 다녀와 이미 끝난 답변은 새로 도착한 것처럼 알리지 않는다", async () => {
+    const { store, controller } = startAcceptedAnswer();
+    store.settle(controller, "COMPLETED");
+    renderConversation();
+    await screen.findByText(questions[0].content);
+
+    expect(screen.queryByText("답변이 도착했어요")).not.toBeInTheDocument();
   });
 
   it("'기록 N개에서 찾았어요'를 누르면 그 답변의 찾은 기록을 연다 (SEARCH-R2)", async () => {

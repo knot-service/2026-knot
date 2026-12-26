@@ -10,10 +10,12 @@ import useConversationId from "@hooks/domain/search/useConversationId";
 import useRememberLastConversation from "@hooks/domain/search/useRememberLastConversation";
 import useResumeSearchAnswer from "@hooks/domain/search/useResumeSearchAnswer";
 import useSearchAnswerState from "@hooks/domain/search/useSearchAnswerState";
+import HiddenStatus from "@primitives/ui/HiddenStatus";
 import { useSearchTutorialStore } from "@store/searchTutorialStore";
 import { useEffect, useMemo } from "react";
 import { useParams } from "react-router";
 
+import { useAnswerAnnouncement } from "./model/useAnswerAnnouncement";
 import { useAnswerEndScroll } from "./model/useAnswerEndScroll";
 import ConversationLoadFailed from "./ui/ConversationLoadFailed";
 import ConversationSkeleton from "./ui/ConversationSkeleton";
@@ -43,6 +45,8 @@ const isUnavailableError = (error: unknown) =>
  *
  * 새 질문을 보내면 그 질문이 본문 위쪽에 놓이고 답변이 그 아래로 펼쳐져요. 답변이 늘어나도 화면을 저절로 내리지 않고,
  * 마지막 답변의 끝이 화면 아래에 있을 때만 「최신 답변으로 이동」 버튼을 띄워요.
+ *
+ * 낭독기에는 답변 글 대신 진행과 끝만 알려요(`useAnswerAnnouncement`).
  *
  * 지난 대화의 메시지를 받는 동안에는 시작 전 안내를 띄우지 않아요(SEARCH-15).
  * - 보던 대화에서 옮겨 왔으면 응답이 올 때까지 보던 대화를 그대로 두고, 그 대화는 누를 수 없게 막아요.
@@ -95,6 +99,8 @@ export default function SearchConversation() {
     answer: turns[turns.length - 1]?.answer ?? null,
   });
 
+  const { announcement } = useAnswerAnnouncement({ turns });
+
   const handleReload = () => {
     refetch();
   };
@@ -145,6 +151,8 @@ export default function SearchConversation() {
       ))}
 
       {isEndBelow && <JumpToLatestButton onClick={jumpToEnd} />}
+
+      <HiddenStatus message={announcement} />
     </TurnList>
   );
 }

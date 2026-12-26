@@ -1,6 +1,7 @@
 import styled from "@emotion/styled";
 import useClipboard from "@hooks/common/useClipboard";
 import useTimeout from "@hooks/common/useTimeout";
+import HiddenStatus from "@primitives/ui/HiddenStatus";
 
 import CheckIcon from "@/assets/icons/check.svg";
 import CopyIcon from "@/assets/icons/copy.svg";
@@ -29,14 +30,18 @@ export default function AnswerCopyButton({ content }: AnswerCopyButtonProps) {
   };
 
   return (
-    <Container type="button" onClick={handleCopy}>
-      {isCopied ? (
-        <CheckIcon size={16} aria-hidden="true" />
-      ) : (
-        <CopyIcon size={16} aria-hidden="true" />
-      )}
-      <span aria-live="polite">{isCopied ? "복사됨" : "복사"}</span>
-    </Container>
+    <>
+      <Container type="button" onClick={handleCopy}>
+        {isCopied ? (
+          <CheckIcon size={16} aria-hidden="true" />
+        ) : (
+          <CopyIcon size={16} aria-hidden="true" />
+        )}
+        <span>{isCopied ? "복사됨" : "복사"}</span>
+      </Container>
+      {/* 버튼 글을 그대로 읽게 하면 3초 뒤 「복사」로 돌아올 때 한 번 더 읽어요 */}
+      <HiddenStatus message={isCopied ? "답변을 복사했어요" : ""} />
+    </>
   );
 }
 
