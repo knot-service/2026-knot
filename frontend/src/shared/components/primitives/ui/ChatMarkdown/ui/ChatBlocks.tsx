@@ -1,7 +1,9 @@
 import { css, type Theme } from "@emotion/react";
 import styled from "@emotion/styled";
+import { memo } from "react";
 
 import type { ChatBlock, ChatHeadingLevel } from "../types/chatMarkdown";
+import { isSameChatBlock } from "../utils/isSameChatBlock";
 import ChatInlines from "./ChatInlines";
 
 interface ChatBlocksProps {
@@ -29,57 +31,72 @@ export default function ChatBlocks({ blocks }: ChatBlocksProps) {
   // 받는 동안 블록은 뒤에만 이어지고 순서가 바뀌지 않아 위치를 key로 써요
   return (
     <>
-      {blocks.map((block, index) => {
-        switch (block.type) {
-          case "heading":
-            return (
-              <Heading key={index} as={HEADING_TAG[block.level]} $level={block.level}>
-                <ChatInlines text={block.text} />
-              </Heading>
-            );
-          case "paragraph":
-            return (
-              <Paragraph key={index}>
-                <ChatInlines text={block.text} />
-              </Paragraph>
-            );
-          case "codeBlock":
-            return (
-              // 긴 줄은 줄바꿈하지 않고 상자 안에서 옆으로 스크롤해요. 키보드로도 스크롤하도록 포커스를 받아요
-              <CodeBlock key={index} tabIndex={0}>
-                <code>{block.code}</code>
-              </CodeBlock>
-            );
-          case "quote":
-            return (
-              <Quote key={index}>
-                <ChatBlocks blocks={block.blocks} />
-              </Quote>
-            );
-          case "divider":
-            return <Divider key={index} />;
-          case "list": {
-            const items = block.items.map((item, itemIndex) => (
-              <li key={itemIndex}>
-                <ItemContent>
-                  <ChatBlocks blocks={item} />
-                </ItemContent>
-              </li>
-            ));
-
-            return block.isOrdered ? (
-              <OrderedList key={index} start={block.start}>
-                {items}
-              </OrderedList>
-            ) : (
-              <BulletList key={index}>{items}</BulletList>
-            );
-          }
-        }
-      })}
+      {blocks.map((block, index) => (
+        <Block key={index} block={block} />
+      ))}
     </>
   );
 }
+
+interface BlockProps {
+  block: ChatBlock;
+}
+
+/**
+ * 블록 하나.
+ *
+ * 답변을 받는 동안에는 답변 전체를 다시 나눠요. 이미 다 온 블록까지 다시 그리면 답변이 길수록 느려져,
+ * 내용이 그대로인 블록은 건너뛰고 글이 이어지는 마지막 블록만 그려요.
+ */
+const Block = memo(
+  function Block({ block }: BlockProps) {
+    switch (block.type) {
+      case "heading":
+        return (
+          <Heading as={HEADING_TAG[block.level]} $level={block.level}>
+            <ChatInlines text={block.text} />
+          </Heading>
+        );
+      case "paragraph":
+        return (
+          <Paragraph>
+            <ChatInlines text={block.text} />
+          </Paragraph>
+        );
+      case "codeBlock":
+        return (
+          // 긴 줄은 줄바꿈하지 않고 상자 안에서 옆으로 스크롤해요. 키보드로도 스크롤하도록 포커스를 받아요
+          <CodeBlock tabIndex={0}>
+            <code>{block.code}</code>
+          </CodeBlock>
+        );
+      case "quote":
+        return (
+          <Quote>
+            <ChatBlocks blocks={block.blocks} />
+          </Quote>
+        );
+      case "divider":
+        return <Divider />;
+      case "list": {
+        const items = block.items.map((item, index) => (
+          <li key={index}>
+            <ItemContent>
+              <ChatBlocks blocks={item} />
+            </ItemContent>
+          </li>
+        ));
+
+        return block.isOrdered ? (
+          <OrderedList start={block.start}>{items}</OrderedList>
+        ) : (
+          <BulletList>{items}</BulletList>
+        );
+      }
+    }
+  },
+  (previous, next) => isSameChatBlock(previous.block, next.block),
+);
 
 const Heading = styled.h3<{ $level: ChatHeadingLevel }>`
   ${({ theme, $level }) => theme.text[HEADING_TEXT[$level]]};

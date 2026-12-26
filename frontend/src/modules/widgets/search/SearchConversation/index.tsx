@@ -11,7 +11,7 @@ import useRememberLastConversation from "@hooks/domain/search/useRememberLastCon
 import useResumeSearchAnswer from "@hooks/domain/search/useResumeSearchAnswer";
 import useSearchAnswerState from "@hooks/domain/search/useSearchAnswerState";
 import { useSearchTutorialStore } from "@store/searchTutorialStore";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useParams } from "react-router";
 
 import { useAnswerEndScroll } from "./model/useAnswerEndScroll";
@@ -22,6 +22,7 @@ import JumpToLatestButton from "./ui/JumpToLatestButton";
 import SearchTurn from "./ui/SearchTurn";
 import TutorialTurn from "./ui/TutorialTurn";
 import { buildSearchTurns } from "./utils/buildSearchTurns";
+import { toSearchTurns } from "./utils/toSearchTurns";
 
 /** 대화가 없어졌거나 볼 수 없게 된 실패. 경로 형식 오류(400), 볼 권한 없음(403), 대화 없음(404) */
 const UNAVAILABLE_TYPES: HttpErrorType[] = [
@@ -77,7 +78,8 @@ export default function SearchConversation() {
     navigateToNewChat(workspaceId);
   }, [workspaceId, isUnavailable, navigateToNewChat]);
 
-  const messages = data?.items ?? [];
+  // 답변 글이 올 때마다 다시 그려져도 지난 턴은 같은 객체로 둬 건너뛰게 해요
+  const savedTurns = useMemo(() => toSearchTurns(data?.items ?? []), [data]);
   // 새 대화는 조회하지 않아 늘 pending이라, 대화가 있을 때만 받는 중으로 봐요.
   // 새 대화로 옮기는 동안에도 실패 안내 대신 받는 중으로 그려요
   const isLoading =
@@ -87,7 +89,7 @@ export default function SearchConversation() {
   // 다른 대화로 옮기는 중이라, 새 대화의 응답 대신 보던 대화의 메시지를 받고 있어요
   const isSwitching = isPlaceholderData;
 
-  const turns = buildSearchTurns({ messages, answer, conversationId });
+  const turns = buildSearchTurns({ savedTurns, answer, conversationId });
 
   const { answerEndRef, isEndBelow, jumpToEnd } = useAnswerEndScroll({
     answer: turns[turns.length - 1]?.answer ?? null,

@@ -4,7 +4,7 @@ import useOpenedEvidenceMessage from "@hooks/domain/search/useOpenedEvidenceMess
 import ChatBubble from "@primitives/ui/ChatBubble";
 import ChatMarkdown from "@primitives/ui/ChatMarkdown";
 import EvidenceButton from "@primitives/ui/EvidenceButton";
-import type { Ref } from "react";
+import { memo, type Ref } from "react";
 
 import { useQuestionAnchor } from "../model/useQuestionAnchor";
 import type { SearchTurn as SearchTurnData } from "../types/searchTurn";
@@ -27,7 +27,7 @@ interface SearchTurnProps {
  * 실패한 답변은 검증되지 않은 글자 대신 이유에 맞는 안내와 할 수 있는 일을 보여줘요(SEARCH-R5).
  * 중지한 답변은 그때까지 받은 글 아래에 중지했다고 알려요(SEARCH-R7).
  */
-export default function SearchTurn({ turn, endRef }: SearchTurnProps) {
+function SearchTurn({ turn, endRef }: SearchTurnProps) {
   const { question, questionId, answer, live } = turn;
   const { openedMessageId, openEvidenceMessage } = useOpenedEvidenceMessage();
   const { turnRef, isAnchored } = useQuestionAnchor({
@@ -93,6 +93,9 @@ export default function SearchTurn({ turn, endRef }: SearchTurnProps) {
     </Container>
   );
 }
+
+// 지난 턴이 쌓여도 받고 있는 턴만 다시 그리도록, 그대로인 턴은 건너뛰어요
+export default memo(SearchTurn);
 
 /** 새 질문이 놓이는 자리와 본문 위 끝(GNB 아래) 사이의 간격 */
 const ANCHOR_TOP_GAP = "1.5rem"; /* 24px */
