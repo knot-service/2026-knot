@@ -98,10 +98,18 @@ test("[SEARCH-R1] 새 질문은 화면 위쪽에 놓이고, 답변이 늘어나�
   await expect(page.getByText("관련 기록을 찾고 있어요")).toBeVisible();
   // 부드럽게 올라가는 동안의 위치가 아니라 멈춘 자리를 재요
   await expect.poll(getQuestionTop).toBeLessThan(150);
-  await page.waitForFunction(() => new Promise<boolean>((resolve) => {
+  // 느린 환경에서는 움직이는 중에도 잠깐 같은 값이 나와서, 여러 프레임 동안 그대로인지 봐요
+  await page.evaluate(() => new Promise<void>((resolve) => {
     const root = document.querySelector("[data-analytics-scroll-root]");
-    const before = root?.scrollTop;
-    setTimeout(() => resolve(root?.scrollTop === before), 100);
+    let lastTop = root?.scrollTop;
+    let stillFrames = 0;
+    const check = () => {
+      stillFrames = root?.scrollTop === lastTop ? stillFrames + 1 : 0;
+      lastTop = root?.scrollTop;
+      if (stillFrames >= 30) resolve();
+      else requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
   }));
   const startTop = await getQuestionTop();
 
