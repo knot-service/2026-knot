@@ -14,9 +14,11 @@ import { useSearchTutorialStore } from "@store/searchTutorialStore";
 import { useEffect } from "react";
 import { useParams } from "react-router";
 
+import { useAnswerEndScroll } from "./model/useAnswerEndScroll";
 import ConversationLoadFailed from "./ui/ConversationLoadFailed";
 import ConversationSkeleton from "./ui/ConversationSkeleton";
 import EmptyConversation from "./ui/EmptyConversation";
+import JumpToLatestButton from "./ui/JumpToLatestButton";
 import SearchTurn from "./ui/SearchTurn";
 import TutorialTurn from "./ui/TutorialTurn";
 import { buildSearchTurns } from "./utils/buildSearchTurns";
@@ -37,6 +39,9 @@ const isUnavailableError = (error: unknown) =>
  * 질문이 없는 빈 대화에서는 안내 문구를, 대화가 있으면 질문·답변 턴을 위에서부터 차례로 그려요.
  * 저장된 턴 뒤에는 이 대화에서 보내 지금 받고 있는 질문·답변을 이어 그려요.
  * 이전 실패 답변도 안내 문단으로 보여주고 후속 질문을 이어갈 수 있어요(SEARCH-R5).
+ *
+ * 새 질문을 보내면 그 질문이 본문 위쪽에 놓이고 답변이 그 아래로 펼쳐져요. 답변이 늘어나도 화면을 저절로 내리지 않고,
+ * 마지막 답변의 끝이 화면 아래에 있을 때만 「최신 답변으로 이동」 버튼을 띄워요.
  *
  * 지난 대화의 메시지를 받는 동안에는 시작 전 안내를 띄우지 않아요(SEARCH-15).
  * - 보던 대화에서 옮겨 왔으면 응답이 올 때까지 보던 대화를 그대로 두고, 그 대화는 누를 수 없게 막아요.
@@ -84,6 +89,10 @@ export default function SearchConversation() {
 
   const turns = buildSearchTurns({ messages, answer, conversationId });
 
+  const { answerEndRef, isEndBelow, jumpToEnd } = useAnswerEndScroll({
+    answer: turns[turns.length - 1]?.answer ?? null,
+  });
+
   const handleReload = () => {
     refetch();
   };
@@ -125,9 +134,15 @@ export default function SearchConversation() {
   return (
     // 옮기는 동안 남은 보던 대화를 누르면 옮겨 갈 대화 ID로 요청이 가요. 응답이 올 때까지 통째로 막아요
     <TurnList aria-label="대화" aria-busy={isSwitching} inert={isSwitching}>
-      {turns.map((turn) => (
-        <SearchTurn key={turn.key} turn={turn} />
+      {turns.map((turn, index) => (
+        <SearchTurn
+          key={turn.key}
+          turn={turn}
+          endRef={index === turns.length - 1 ? answerEndRef : undefined}
+        />
       ))}
+
+      {isEndBelow && <JumpToLatestButton onClick={jumpToEnd} />}
     </TurnList>
   );
 }

@@ -23,6 +23,9 @@ interface BuildSearchTurnsParams {
     | "answerMessageId"
     | "text"
     | "evidences"
+    | "stage"
+    | "failedCode"
+    | "isRetry"
   >;
 
   /** 지금 화면의 대화 ID. 질문 전의 새 대화면 없어요 */
@@ -37,11 +40,15 @@ const toAnsweringTurn = ({
   answerMessageId,
   text,
   evidences,
+  stage,
+  failedCode,
+  isRetry,
 }: BuildSearchTurnsParams["answer"]): SearchTurn => {
   const turn = {
     key: ANSWERING_TURN_KEY,
     questionId: questionMessageId,
     question,
+    live: { stage, failedCode, isRetry },
   };
 
   if (status === "IDLE" || status === "SENDING" || answerMessageId === null) {
@@ -68,7 +75,7 @@ const toAnsweringTurn = ({
  *
  * @example
  * buildSearchTurns({ messages, answer, conversationId: 10 });
- * // [...저장된 턴, { key: "answering", questionId, question, answer }]
+ * // [...저장된 턴, { key: "answering", questionId, question, answer, live }]
  */
 export const buildSearchTurns = ({
   messages,

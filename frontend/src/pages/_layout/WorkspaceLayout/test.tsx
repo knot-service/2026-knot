@@ -1455,7 +1455,7 @@ describe("WorkspaceLayout의 탐색 질문 흐름", () => {
   /** 독에 질문을 적어 보내기를 눌러요 */
   const sendFromDock = async (question: string) => {
     fireEvent.change(
-      await screen.findByRole("textbox", { name: "무엇이든 요청하세요" }),
+      await screen.findByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
       { target: { value: question } },
     );
     await act(async () => {
@@ -1664,8 +1664,8 @@ describe("WorkspaceLayout의 탐색 질문 흐름", () => {
       within(getConversation()).queryByText(partialAnswer),
     ).not.toBeInTheDocument();
 
-    expect(within(getLastTurn()).queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
-    const field = screen.getByRole("textbox", { name: "무엇이든 요청하세요" });
+    expect(within(getLastTurn()).getByRole("button", { name: "다시 시도" })).toBeEnabled();
+    const field = screen.getByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" });
     fireEvent.change(field, { target: { value: "이어갈 질문" } });
     expect(screen.getByRole("button", { name: "보내기" })).toBeEnabled();
   });
@@ -1699,7 +1699,7 @@ describe("WorkspaceLayout의 탐색 질문 흐름", () => {
     fireEvent.click(await screen.findByRole("button", { name: "대화 목록" }));
     const listPanel = screen.getByRole("complementary", { name: "대화 목록" });
     expect(await within(listPanel).findByText("아직 나눈 대화가 없어요")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+    expect(within(getConversation()).getByRole("button", { name: "다시 시도" })).toBeEnabled();
   });
 
   describe("찾은 기록 자동 열림 (SEARCH-R10)", () => {
@@ -2030,13 +2030,17 @@ describe("WorkspaceLayout의 탐색 질문 흐름", () => {
       await findInConversation(savedText.trim());
 
       fireEvent.change(
-        await screen.findByRole("textbox", { name: "무엇이든 요청하세요" }),
+        await screen.findByRole("textbox", { name: "팀 문서와 회의 기록에서 찾아보세요" }),
         { target: { value: QUESTION } },
       );
 
-      await waitFor(() =>
-        expect(screen.getByRole("button", { name: "보내기" })).toBeDisabled(),
-      );
+      // 보내기 자리가 중지로 바뀌어 있어요
+      expect(
+        await screen.findByRole("button", { name: "답변 중지" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "보내기" }),
+      ).not.toBeInTheDocument();
     });
 
     it("다시 연결한 답변의 기술 오류는 안내 문단으로 보여준다 (SEARCH-R5)", async () => {
@@ -2060,8 +2064,8 @@ describe("WorkspaceLayout의 탐색 질문 흐름", () => {
         ).toBeInTheDocument(),
       );
       expect(
-        within(getLastTurn()).queryByRole("button", { name: "다시 시도" }),
-      ).not.toBeInTheDocument();
+        within(getLastTurn()).getByRole("button", { name: "다시 시도" }),
+      ).toBeEnabled();
     });
 
     it("다시 연결해도 끝을 받지 못하면 세 번까지만 연결하고 미검증 본문 대신 안내를 보여준다", async () => {
@@ -2079,9 +2083,13 @@ describe("WorkspaceLayout의 탐색 질문 흐름", () => {
       await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 
       expect(reconnects.count).toBe(3);
+      // 서버에는 답변이 남아 있어, 새로 만들지 않고 다시 연결하게 해요
       expect(
-        within(getLastTurn()).getByText(FAILED_TEXT),
-      ).toBeInTheDocument();
+        within(getLastTurn()).getByRole("button", { name: "답변 다시 불러오기" }),
+      ).toBeEnabled();
+      expect(
+        within(getLastTurn()).queryByRole("button", { name: "다시 시도" }),
+      ).not.toBeInTheDocument();
       expect(
         within(getConversation()).queryByText(savedText.trim()),
       ).not.toBeInTheDocument();

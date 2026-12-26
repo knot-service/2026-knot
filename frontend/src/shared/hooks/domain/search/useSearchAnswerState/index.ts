@@ -20,6 +20,7 @@ const useSearchAnswerState = () =>
       stage: state.stage,
       excludedDocumentCount: state.excludedDocumentCount,
       failedCode: state.failedCode,
+      isRetry: state.isRetry,
     })),
   );
 

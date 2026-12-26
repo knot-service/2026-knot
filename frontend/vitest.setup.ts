@@ -25,6 +25,10 @@ beforeAll(() => {
     disconnect() {}
   };
 });
+// jsdom은 배치를 계산하지 않아 scrollIntoView도 없어요. 스크롤되지 않는 환경이라 빈 구현을 둬요
+beforeAll(() => {
+  Element.prototype.scrollIntoView ??= () => {};
+});
 afterEach(() => {
   mockServer.resetHandlers();
   // 요청으로 바뀐 mock 상태가 다음 테스트의 응답을 바꾸지 않게 지워요

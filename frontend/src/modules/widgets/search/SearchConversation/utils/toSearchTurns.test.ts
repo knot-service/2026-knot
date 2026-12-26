@@ -52,6 +52,7 @@ describe("toSearchTurns", () => {
           status: answer.status,
           evidences: answer.evidences,
         },
+        live: null,
       },
     ]);
   });
@@ -84,6 +85,7 @@ describe("toSearchTurns", () => {
       questionId: 3,
       question: "방금 보낸 질문",
       answer: null,
+      live: null,
     });
   });
 

@@ -70,7 +70,10 @@ export interface SearchAnswer {
 
   /** 답변 실패 오류 코드. `failed` 이벤트로 실패했을 때만 값이 있어요 */
   failedCode: string | null;
+
+  /** 실패한 답변을 「다시 시도」로 다시 받는 것인지. 또 실패하면 같은 버튼을 다시 권하지 않으려고 들고 있어요 */
+  isRetry: boolean;
 }
 
-/** 질문을 보낸 곳. 독의 입력창(`dock`) 또는 탐색 튜토리얼의 질문 종류 카드(`tutorial`)예요. 사용 기록에 남겨요 */
-export type SearchQuestionEntry = "dock" | "tutorial";
+/** 질문을 보낸 곳. 독의 입력창(`dock`), 탐색 튜토리얼의 질문 종류 카드(`tutorial`), 빈 대화의 추천 질문(`suggestion`)이에요. 사용 기록에 남겨요 */
+export type SearchQuestionEntry = "dock" | "tutorial" | "suggestion";

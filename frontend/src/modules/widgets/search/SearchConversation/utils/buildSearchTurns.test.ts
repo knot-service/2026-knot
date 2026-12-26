@@ -47,6 +47,9 @@ const IDLE_ANSWER: AnswerState = {
   answerMessageId: null,
   text: "",
   evidences: [],
+  stage: null,
+  failedCode: null,
+  isRetry: false,
 };
 
 /** 지금 대화에서 질문을 보내 접수를 기다리는 저장소 상태 */
