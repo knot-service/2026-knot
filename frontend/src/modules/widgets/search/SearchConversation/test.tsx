@@ -13,7 +13,7 @@ import {
   searchMessagesResponse,
 } from "@api/mock/responses/search";
 import { mockServer } from "@api/mock/server";
-import { SEARCH_TUTORIAL_QUESTION_KINDS } from "@constants/searchTutorial";
+import { SEARCH_TUTORIAL_MOCK_CONVERSATION, SEARCH_TUTORIAL_QUESTION_KINDS } from "@constants/searchTutorial";
 import { TOAST_MESSAGES } from "@constants/toastMessages";
 import { ThemeProvider } from "@emotion/react";
 import { ToastProvider } from "@provider/context/toastContext";
@@ -852,6 +852,23 @@ describe("SearchConversation", () => {
 
     expect(screen.queryByText("답변이 도착했어요")).not.toBeInTheDocument();
   });
+
+  it("튜토리얼 예시 답변도 쓰는 동안에는 낭독기에 읽어 주지 않고, 다 쓰면 도착만 알린다", async () => {
+    renderConversation();
+    act(() => useSearchTutorialStore.setState({ step: 3 }));
+    const { answer } = SEARCH_TUTORIAL_MOCK_CONVERSATION;
+    const status = screen.getByRole("status");
+
+    expect(status).toBeEmptyDOMElement();
+    const paragraph = await screen.findByText(
+      answer,
+      { normalizer: (text) => text },
+      { timeout: 8000 },
+    );
+    expect(paragraph.closest("[aria-live], [role='status']")).toBeNull();
+    expect(status).toHaveTextContent("답변이 도착했어요");
+    act(() => useSearchTutorialStore.setState({ step: null }));
+  }, 10_000);
 
   describe("답변 끝 따라가기", () => {
     /** 답변 끝이 화면 아래에 있는 채로 받는 중인 답변을 그리고, 이동 버튼을 눌러 따라가게 해요 */

@@ -1,6 +1,7 @@
 import { SEARCH_TUTORIAL_MOCK_CONVERSATION } from "@constants/searchTutorial";
 import styled from "@emotion/styled";
 import ChatBubble from "@primitives/ui/ChatBubble";
+import HiddenStatus from "@primitives/ui/HiddenStatus";
 import SearchEvidenceCard from "@primitives/ui/SearchEvidenceCard";
 import { useSearchTutorialStore } from "@store/searchTutorialStore";
 import { useEffect, useState } from "react";
@@ -17,6 +18,7 @@ const prefersReducedMotion = () =>
  *
  * 답변은 실제 답변처럼 한 글자씩 써 나가고, 다 쓰면 근거 문서 카드를 보여 준 뒤 튜토리얼에 알려 안내 카드를 띄우게 해요.
  * 근거 문서는 예시라 누를 수 없어요. 👍👎와 찾은 기록 패널도 두지 않아요.
+ * 낭독기에는 글자를 쓸 때마다 읽지 않고, 다 쓴 뒤 도착만 알려요.
  * 움직임 줄이기 설정이면 답변을 한 번에 보여 줘요.
  */
 export default function TutorialTurn() {
@@ -44,7 +46,7 @@ export default function TutorialTurn() {
       </QuestionRow>
 
       <Answer>
-        <Paragraph aria-live="polite">{answer.slice(0, length)}</Paragraph>
+        <Paragraph>{answer.slice(0, length)}</Paragraph>
 
         {isDone && (
           <Evidences>
@@ -54,6 +56,8 @@ export default function TutorialTurn() {
           </Evidences>
         )}
       </Answer>
+
+      <HiddenStatus message={isDone ? "답변이 도착했어요" : ""} />
     </Container>
   );
 }
