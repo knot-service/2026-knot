@@ -102,10 +102,50 @@ export const TOAST_MESSAGES = {
     variant: "caution",
     message: "문서로 만들 내용이 없었어요",
   },
-  /** 질문 접수 전 실패 시. 답변 생성 실패는 답변 자리에서 안내해요. */
+  /** 서버 오류(5xx)로 질문이 접수되지 않았을 때. 답변 생성 실패는 답변 자리에서 안내해요. 접수 전 실패의 이유는 `getQuestionSendFailureToast`가 나눠요 */
   QUESTION_SEND_FAILED: {
     variant: "error",
     message: "질문을 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
+  },
+  /** 서버에 닿지 못해 질문이 접수되지 않았을 때 */
+  QUESTION_SEND_OFFLINE: {
+    variant: "error",
+    message: "연결이 끊겨 질문을 보내지 못했어요. 인터넷 연결을 확인해 주세요.",
+  },
+  /** 서버가 질문 내용을 받지 않았을 때(400). 그대로 다시 보내도 같아서 질문을 고치게 해요 */
+  QUESTION_REJECTED: {
+    variant: "error",
+    message: "이 질문은 보낼 수 없어요. 질문을 고쳐서 보내 주세요.",
+  },
+  /** 로그인이 만료돼 질문이 접수되지 않았을 때(401) */
+  QUESTION_LOGIN_REQUIRED: {
+    variant: "error",
+    message: "로그인이 만료돼 질문을 보내지 못했어요. 다시 로그인해 주세요.",
+  },
+  /** 이 워크스페이스의 기록을 볼 권한이 없을 때(403) */
+  QUESTION_ACCESS_DENIED: {
+    variant: "error",
+    message: "이 워크스페이스에서는 질문할 수 없어요. 참여 중인지 확인해 주세요.",
+  },
+  /** 이어 묻던 대화가 없어졌을 때(404) */
+  QUESTION_CONVERSATION_NOT_FOUND: {
+    variant: "error",
+    message: "이 대화를 찾을 수 없어요. 새 대화에서 물어봐 주세요.",
+  },
+  /** 다른 탭 등에서 같은 대화의 답변을 아직 만들고 있을 때(409) */
+  QUESTION_ANSWER_IN_PROGRESS: {
+    variant: "caution",
+    message: "앞 질문의 답변을 아직 만들고 있어요. 끝난 뒤에 보내 주세요.",
+  },
+  /** 「다시 시도」를 눌렀는데 서버에는 이미 끝난 답변이 있을 때(409) */
+  QUESTION_ALREADY_ANSWERED: {
+    variant: "caution",
+    message: "이미 끝난 답변이에요. 저장된 답변을 다시 불러왔어요.",
+  },
+  /** 답변 중지 요청이 실패했을 때. 답변은 계속 도착해요 */
+  ANSWER_STOP_FAILED: {
+    variant: "error",
+    message: "답변을 중지하지 못했어요. 다시 시도해 주세요.",
   },
   /** 문서 확인 요청이 401·409가 아닌 이유로 실패했을 때. Figma 4826:33512 */
   DOCUMENT_CONFIRM_FAILED: {

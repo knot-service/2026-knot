@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { HTTP_ERROR_TYPE, isHttpError } from "@api/httpClient/error";
 import { SseRequestError } from "@api/sse/requestSseStream";
 import {
   SearchAnswerDisconnectedError,
@@ -7,6 +8,7 @@ import useCreateSearchConversationMutation from "@api/mutations/useCreateSearchC
 import useCreateSearchQuestionMutation from "@api/mutations/useCreateSearchQuestionMutation";
 import useResumeSearchAnswerMutation from "@api/mutations/useResumeSearchAnswerMutation";
 import useRetrySearchAnswerMutation from "@api/mutations/useRetrySearchAnswerMutation";
+import useStopSearchAnswerMutation from "@api/mutations/useStopSearchAnswerMutation";
 import { searchKeys } from "@api/queryKey/search";
 import useNavigateToChatSession from "@hooks/domain/chat/useNavigateToChatSession";
 import { PATH_ROUTE } from "@routes/PATH_ROUTE";
@@ -43,6 +45,10 @@ interface RetryAnswerParams extends SearchAnswerRetryTarget {
 
   /** 실패한 답변의 질문 내용. 다시 받는 동안 그 턴의 질문 말풍선에 그대로 보여요 */
   question: string;
+}
+
+interface StopAnswerParams {
+  workspaceId: number;
 }
 
 interface ResumeAnswerParams extends SearchAnswerResumeTarget {
@@ -101,6 +107,11 @@ const canReconnectAnswer = (error: unknown) =>
 const isUnavailableAnswer = (error: unknown) =>
   error instanceof SseRequestError && [400, 401, 403, 404, 409].includes(error.status);
 
+/** 중지하려던 답변이 그사이 끝났거나 없어진 실패. 끝 이벤트나 다시 조회한 메시지로 그려지므로 알리지 않아요 */
+const isAlreadyEndedAnswer = (error: unknown) =>
+  isHttpError(error, HTTP_ERROR_TYPE.conflict) ||
+  isHttpError(error, HTTP_ERROR_TYPE.notFound);
+
 const wait = (ms: number) =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -121,8 +132,8 @@ const wait = (ms: number) =>
  *   다시 받는 동안 화면은 바뀌지 않고, 다음 질문을 보낼 때 저장된 답변이 그 자리를 이어받아요.
  * - accepted 뒤에 실패해도 메시지 조회를 무효화해요. 다시 시도가 접수 전에 실패하면 저장소가 비워지고 저장된 턴이
  *   그 자리를 이어받는데, 그때 조회 결과가 생성 중으로 낡아 있으면 실패 안내 대신 진행 문구가 남기 때문이에요.
- * - accepted 전에 실패하면 `{ isAcceptFailed: true }`를 돌려줘요. 질문을 보낸 독이 그 자리에서 입력창을 되돌리고
- *   안내해요(SEARCH-R4). 한 번 일어난 일이라 저장소에 두지 않고 보낸 쪽에만 돌려줘요.
+ * - accepted 전에 실패하면 `{ isAcceptFailed: true }`와 그 오류(`acceptError`)를 돌려줘요. 질문을 보낸 쪽이 그 자리에서 입력창을 되돌리고
+ *   이유에 맞게 안내해요(SEARCH-R4). 한 번 일어난 일이라 저장소에 두지 않고 보낸 쪽에만 돌려줘요.
  * - 다시 시도: 실패한 답변의 질문으로 답변을 다시 받아요(SEARCH-R5). 대화가 이미 있으니 주소는 옮기지 않고,
  *   접수되면 첫 질문이 실패해 목록에서 빠져 있던 대화도 목록에 다시 나타나요.
  *   접수 전에 실패하면 저장된 실패 답변이 그대로 보여 다시 누를 수 있어요.
@@ -132,6 +143,8 @@ const wait = (ms: number) =>
  * - 이어 받기: 화면이 받고 있지 않은, 서버에서 만들고 있는 답변을 재연결 API로 끝까지 받아요(SEARCH-R8).
  *   다른 대화에 다녀오거나 새로고침한 뒤 대화 화면이 `useResumeSearchAnswer`로 불러요. 끊김과 같은 방식으로 다시 연결해요.
  * - 중단: 받기만 끊고 처음 상태로 돌아가요. 서버는 답변을 계속 만들어요(SEARCH-R8).
+ * - 중지: 서버의 생성을 멈춘 뒤 받던 스트림을 끊고 중지로 끝내요(SEARCH-R7). 중단과 달리 돌아와도 이어 받지 않아요.
+ *   서버에 먼저 알리지 않고 끊기만 하면 `useResumeSearchAnswer`가 만들고 있는 답변에 다시 연결해요.
  */
 const useSearchAnswerControl = () => {
   const queryClient = useQueryClient();
@@ -144,6 +157,7 @@ const useSearchAnswerControl = () => {
 
   const { mutateAsync: retrySearchAnswer } = useRetrySearchAnswerMutation();
   const { mutateAsync: resumeSearchAnswer } = useResumeSearchAnswerMutation();
+  const { mutateAsync: stopSearchAnswer } = useStopSearchAnswerMutation();
 
   const followAnswer = useCallback(
     async ({
@@ -219,7 +233,7 @@ const useSearchAnswerControl = () => {
         retryOf,
         entry,
       });
-      if (!controller) return { isAcceptFailed: false };
+      if (!controller) return { isAcceptFailed: false, acceptError: null };
 
       // 첫 질문은 accepted가 와야 대화 ID를 알아요
       let acceptedConversationId = conversationId;
@@ -267,7 +281,7 @@ const useSearchAnswerControl = () => {
           invalidateMessages();
         }
 
-        return { isAcceptFailed: false };
+        return { isAcceptFailed: false, acceptError: null };
       } catch (error) {
         if (
           canReconnectAnswer(error) &&
@@ -281,13 +295,15 @@ const useSearchAnswerControl = () => {
             controller,
           });
 
-          return { isAcceptFailed: false };
+          return { isAcceptFailed: false, acceptError: null };
         }
 
         logRequestError({ feature: "search", action: "탐색 질문", error });
         invalidateMessages();
 
-        return { isAcceptFailed: fail(controller, error) };
+        const isAcceptFailed = fail(controller, error);
+
+        return { isAcceptFailed, acceptError: isAcceptFailed ? error : null };
       }
     },
     [followAnswer, isNewConversationScreen, navigateToChatSession, queryClient],
@@ -314,14 +330,14 @@ const useSearchAnswerControl = () => {
   );
 
   const retryAnswer = useCallback(
-    async ({
+    ({
       workspaceId,
       conversationId,
       question,
       questionMessageId,
       answerMessageId,
-    }: RetryAnswerParams) => {
-      await runAnswer({
+    }: RetryAnswerParams) =>
+      runAnswer({
         workspaceId,
         conversationId,
         question,
@@ -333,8 +349,7 @@ const useSearchAnswerControl = () => {
             conversationId,
             questionId: questionMessageId,
           }),
-      });
-    },
+      }),
     [retrySearchAnswer, runAnswer],
   );
 
@@ -353,12 +368,48 @@ const useSearchAnswerControl = () => {
     [followAnswer],
   );
 
+  const stopAnswer = useCallback(
+    async ({ workspaceId }: StopAnswerParams) => {
+      const { status, controller, conversationId, answerMessageId, settle } =
+        useSearchAnswerStore.getState();
+      const isStoppable =
+        status === "STREAMING" &&
+        controller !== null &&
+        conversationId !== null &&
+        answerMessageId !== null;
+      if (!isStoppable) return { isStopFailed: false };
+
+      try {
+        await stopSearchAnswer({
+          workspaceId,
+          conversationId,
+          answerId: answerMessageId,
+        });
+      } catch (error) {
+        if (isAlreadyEndedAnswer(error)) return { isStopFailed: false };
+
+        logRequestError({ feature: "search", action: "탐색 답변 중지", error });
+        return { isStopFailed: true };
+      }
+
+      // 서버의 stopped 이벤트가 먼저 왔으면 저장소가 이미 끝난 상태라 바꾸지 않아요
+      settle(controller, "STOPPED");
+      controller.abort();
+      queryClient.invalidateQueries({
+        queryKey: searchKeys.messages({ workspaceId, conversationId }),
+      });
+
+      return { isStopFailed: false };
+    },
+    [queryClient, stopSearchAnswer],
+  );
+
   const abortAnswer = useCallback(
     () => useSearchAnswerStore.getState().abort(),
     [],
   );
 
-  return { sendQuestion, retryAnswer, resumeAnswer, abortAnswer };
+  return { sendQuestion, retryAnswer, resumeAnswer, stopAnswer, abortAnswer };
 };
 
 export default useSearchAnswerControl;
