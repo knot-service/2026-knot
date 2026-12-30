@@ -123,6 +123,25 @@ public class RecordingAudioUpload {
         return upload;
     }
 
+    public static RecordingAudioUpload adoptUploadedFile(
+            RecordingFileUpload file,
+            String storageVersionId
+    ) {
+        if (file.getStatus() != RecordingFileUploadStatus.COMPLETED) {
+            throw new RecordingException(RecordingErrorCode.AUDIO_UPLOAD_NOT_COMPLETED);
+        }
+        RecordingAudioUpload upload = new RecordingAudioUpload();
+        upload.recordingId = file.getRecordingId();
+        upload.storageKey = file.getStorageKey();
+        upload.contentType = file.getContentType();
+        upload.contentLength = file.getContentLength();
+        upload.reservedAt = file.getReservedAt();
+        upload.completedAt = file.getCompletedAt();
+        upload.storageVersionId = storageVersionId;
+        upload.status = RecordingAudioUploadStatus.COMPLETED;
+        return upload;
+    }
+
     public void validateReissuable(
             String contentType,
             long contentLength

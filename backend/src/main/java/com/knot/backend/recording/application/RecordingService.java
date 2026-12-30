@@ -42,6 +42,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 
@@ -705,7 +706,11 @@ public class RecordingService {
         );
     }
 
-    private void releaseActiveRecordings(long memberId) {
+    /**
+     * 상한이나 끊김 유예가 지난 녹음은 끝내고, 아직 진행 중인 녹음이 있으면 거절한다. 호출하는 쪽이 Member를 잠근 트랜잭션에서 쓴다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseActiveRecordings(long memberId) {
         Instant now = now();
         for (RecordingSession active : recordingSessionRepository.findAllActiveByMemberIdForUpdate(memberId)) {
             RecordingStatus previous = active.getStatus();

@@ -34,9 +34,12 @@ public class RecordingAudioCleanupRepositoryAdapter implements RecordingAudioCle
                             AND (COALESCE(j.status, '') IN ('QUEUED', 'PROCESSING')
                                 OR (j.recording_id IS NULL AND s.sealed_at IS NOT NULL AND s.frozen = FALSE))))
                 THEN 'ALL' WHEN j.status = 'READY' THEN 'RAW' ELSE 'DORMANT' END AS desired_scope,
-                (SELECT MAX(c.upload_url_expires_at) FROM recording_audio_chunks c
-                    WHERE c.recording_id = t.recording_id)
-                    AS max_url_expires_at
+                GREATEST(
+                    (SELECT MAX(c.upload_url_expires_at) FROM recording_audio_chunks c
+                        WHERE c.recording_id = t.recording_id),
+                    (SELECT f.upload_url_expires_at FROM recording_file_uploads f
+                        WHERE f.recording_id = t.recording_id)
+                ) AS max_url_expires_at
             FROM recording_audio_cleanup t
             LEFT JOIN recording_sessions r ON r.id = t.recording_id
             LEFT JOIN workspaces w ON w.id = r.workspace_id
