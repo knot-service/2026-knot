@@ -21,6 +21,7 @@ import RecordingDocumentsPage from "@pages/workspace/[workspaceId]/recordings/[r
 import RecordingDocumentPage from "@pages/workspace/[workspaceId]/recordings/[recordingId]/document";
 import WorkspaceCodePage from "@pages/workspace/code";
 import WorkspaceCreatePage from "@pages/workspace/create";
+import RecordingFileUploadCard from "@widgets/recording/RecordingFileUploadCard";
 import RecordingHeartbeat from "@widgets/recording/RecordingHeartbeat";
 import WorkspaceAnalytics from "@/shared/components/domain/WorkspaceAnalytics";
 import { Outlet, type RouteObject } from "react-router";
@@ -202,13 +203,15 @@ const screenRoutes: RouteObject[] = [
 
 /**
  * 녹음은 워크스페이스 밖 화면으로 옮겨 가도 이어지므로(STT-R5), 생존 신호가 끊기지 않게 모든 화면을 한 번에 감싸요.
- * 화면을 옮겨도 다시 그려지지 않아 10초 주기도 끊기지 않아요. 녹음은 로그인한 뒤에만 있어, 로그인 전 화면에서는 신호를 보내지 않아요
+ * 화면을 옮겨도 다시 그려지지 않아 10초 주기도 끊기지 않아요. 녹음은 로그인한 뒤에만 있어, 로그인 전 화면에서는 신호를 보내지 않아요.
+ * 올리는 녹음 파일도 어느 화면에서나 이어지고 보여야 해서(STT-R59) 같은 자리에 둬요
  */
 export const routes: RouteObject[] = [
   {
     element: (
       <RecordingHeartbeat>
         <Outlet />
+        <RecordingFileUploadCard />
       </RecordingHeartbeat>
     ),
     children: screenRoutes,

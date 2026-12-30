@@ -13,6 +13,11 @@ export const TOAST_MESSAGES = {
     variant: "success",
     message: "문서가 만들어졌어요",
   },
+  /** 녹음 파일을 올리는 동안 다른 화면으로 옮겼을 때, 다 올린 뒤 보던 화면에서 알려요(STT-R61) */
+  RECORDING_FILE_UPLOADED: {
+    variant: "success",
+    message: "녹음 파일을 다 올렸어요. 문서로 정리하고 있어요",
+  },
   /** 같은 녹음의 문서를 본인이 모두 확인했을 때. Figma 1785:3439 */
   ALL_DOCUMENTS_CONFIRMED: {
     variant: "success",

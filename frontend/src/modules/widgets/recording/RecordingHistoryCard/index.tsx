@@ -1,5 +1,6 @@
 import { MEDIA_QUERY } from "@constants/breakpoint";
 import styled from "@emotion/styled";
+import RecordingFileUploadButton from "@features/recording/RecordingFileUploadButton";
 import LoadingIndicator from "@primitives/ui/LoadingIndicator";
 
 import { useCurrentRecording } from "./model/useCurrentRecording";
@@ -22,6 +23,7 @@ import TeammateRecordingItem from "./ui/TeammateRecordingItem";
  * 팀원 줄은 목록 맨 앞에 녹음마다 한 줄씩 두고 목록과 함께 스크롤해요. 팀원 녹음은 보기만 해서 버튼이 없어요(STT-R55).
  * 행마다 처리 상태를 보여 주고, 「녹음 보기」로 그 녹음의 녹음 문서에 가요. 다시 시도할 수 있는 실패 행에는 「다시 시도」가 있어요.
  * 문서 정리 중 행이 있는 동안에는 목록을 3초마다 다시 받아, 정리가 끝나면 결과 상태로 바뀌어요.
+ * 카드 머리의 「파일 올리기」로 이미 녹음해 둔 파일을 올려요. 내가 녹음 중이거나 일시정지 중이면 누를 수 없어요(STT-R56).
  *
  * 목록을 받지 못한 동안에는 목록 자리를 상태 화면이 대신해요.
  * - 불러오는 중: `LoadingFallback`. 내 닉네임과 현재 녹음도 기다려요.
@@ -61,6 +63,7 @@ export default function RecordingHistoryCard() {
     <Container aria-labelledby={titleId} aria-busy={isLoading}>
       <Header>
         <Title id={titleId}>녹음 기록</Title>
+        <RecordingFileUploadButton isRecording={currentRecording !== null} />
       </Header>
 
       {!isLoading && currentRecording && (
@@ -148,7 +151,13 @@ const Header = styled.div`
   display: flex;
   flex-shrink: 0;
   align-items: center;
+  justify-content: space-between;
   padding: 0 0.25rem 0.5rem; /* 0 4px 8px */
+
+  /* 버튼(40px)이 제목 줄(24px)보다 커도 제목 높이가 옆 카드와 나란하게 해요 */
+  & > button {
+    margin: -0.5rem 0; /* -8px */
+  }
 `;
 
 const Title = styled.h2`
