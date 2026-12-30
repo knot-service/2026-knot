@@ -19,6 +19,12 @@ S3 설정의 기존 key prefix를 앞에 붙인다. 서버가 만드는 양수 I
 
 ALL 전환은 Workspace → session → stream → finalization → tombstone 순서의 잠금에서 stream을 freeze하고 미완료 job의 소유권·retry를 닫는다. READY job은 이미 실행 소유권과 retry가 없으므로 상태·manifest·품질을 보존한다. 정상 보관 만료가 문서의 기존 PARTIAL 원본 누락 경고를 지우지 않는다. 외부 S3 작업은 DB 잠금 밖에서 수행한다.
 
+## 올린 녹음 파일
+
+녹음 파일 업로드(`recording_file_uploads`)는 시작할 때 녹음 ID만 미리 받고, 완료 확인을 통과해야 `recording_sessions` 행이 생긴다. tombstone은 업로드가 끝날 때 만든다. 취소·거절·방치된 업로드는 녹음 행이 없으므로 ALL로 정리되고, 마지막 업로드 주소가 만료될 때까지 다시 훑어 늦게 도착한 파일도 지운다. 완료된 업로드는 DORMANT로 남았다가 워크스페이스 삭제 같은 ALL 사유가 생기면 정리된다.
+
+탭을 닫아 취소 요청을 보내지 못한 업로드는 마지막 업로드 주소가 만료되고 24시간이 지나면 방치로 보고 끝낸다. `knot.retention.enabled=true`일 때만 동작한다.
+
 ## 반복 삭제와 장애
 
 기존 retention scheduler·executor·audio deletion worker가 tombstone을 실행한다. versioned bucket의 실제 object version과 delete marker를 각각 삭제하고 남은 첫 페이지를 다시 조회한다. 100페이지 또는 60초의 실행 한계를 넘으면 다음 실행으로 넘긴다. list/delete의 403·5xx는 성공으로 확정하지 않는다.
