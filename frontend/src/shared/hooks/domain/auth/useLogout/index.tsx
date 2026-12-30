@@ -4,10 +4,15 @@ import { TOAST_MESSAGES } from "@constants/toastMessages";
 import useKeyDown from "@hooks/common/useKeyDown";
 import useNavigateToLogin from "@hooks/domain/auth/useNavigateToLogin";
 import useRecordingControl from "@hooks/domain/recording/useRecordingControl";
+import useRecordingFileUpload from "@hooks/domain/recording/useRecordingFileUpload";
 import ConfirmDialog from "@primitives/ui/ConfirmDialog";
 import Dim from "@primitives/ui/Dim";
 import { useDialog, useHasDialog } from "@provider/context/dialogContext";
 import { useToast } from "@provider/context/toastContext";
+import {
+  isRecordingFileUploading,
+  useRecordingFileUploadStore,
+} from "@store/recordingFileUploadStore";
 import { useRecordingStore } from "@store/recordingStore";
 import { useQueryClient } from "@tanstack/react-query";
 import { clearAuthReturnPath } from "@utils/authReturnPath";
@@ -29,6 +34,12 @@ const RECORDING_ELSEWHERE_DIALOG = {
   description:
     "로그아웃하면 이 브라우저의 녹음은 저장이 멈춰요.\n다른 기기의 녹음은 그대로 이어져요.",
   confirmLabel: "로그아웃",
+};
+
+const UPLOADING_FILE_DIALOG = {
+  title: "파일 올리기를 멈추고 로그아웃할까요?",
+  description: "올리던 녹음 파일은 저장되지 않아요.",
+  confirmLabel: "멈추고 로그아웃",
 };
 
 interface LogoutDialogProps {
@@ -70,6 +81,8 @@ const waitForRecordingUpload = () =>
  * - 끝낸 녹음의 소리를 올리는 중이면 다 올릴 때까지 기다린 뒤 로그아웃을 요청해요. 다 올렸는지는 구분하지 않아요(AUTH-R22).
  * - 이 탭에 녹음이 없으면 누른 때 보고 있는 워크스페이스의 녹음을 새로 조회해, 다른 곳에서 녹음 중이면 알려요.
  *   조회에 실패하면 알리지 않고 이어 가요(AUTH-R22).
+ * - 녹음 파일을 올리는 중이면 업로드가 중단된다고 먼저 물어요(STT-R59). 업로드는 로그인이 끝나기 전에, 로그아웃을 요청하기 직전에 취소해요.
+ *   실패해 다시 시도를 기다리던 파일은 묻지 않고 함께 비워요.
  *
  * 처리 중에도 화면을 쓸 수 있어, 성공하면 그사이 시작한 녹음과 띄운 모달도 로그인 화면에 남지 않게 닫아요.
  */
@@ -82,6 +95,7 @@ const useLogout = () => {
   const { navigateToLogin } = useNavigateToLogin();
   const { mutateAsync: requestLogout } = useLogoutMutation();
   const { endRecordingWithoutConfirm } = useRecordingControl();
+  const { cancelUpload } = useRecordingFileUpload();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const finishLogout = async () => {
@@ -93,6 +107,9 @@ const useLogout = () => {
       return;
     }
 
+    // 로그아웃한 뒤에는 취소를 요청할 수 없어 먼저 보내요. 취소에 실패해도 완료를 확인받지 않은 파일은 녹음이 되지 않아요
+    await cancelUpload({ shouldAnnounceCompleted: false });
+
     try {
       await requestLogout();
     } catch {
@@ -102,6 +119,7 @@ const useLogout = () => {
     }
 
     useRecordingStore.getState().discardRecording();
+    useRecordingFileUploadStore.getState().discard();
     closeOpenedDialog();
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -159,10 +177,7 @@ const useLogout = () => {
     }
   };
 
-  const logout = async () => {
-    // 창은 포커스를 가져가지 않아, 창이 떠 있어도 메뉴 항목이 키보드로 다시 눌려요
-    if (isLoggingOut || hasDialog) return;
-
+  const logoutAfterRecordingCheck = async () => {
     const { status, isEnding } = useRecordingStore.getState();
     if (status !== "idle" && !isEnding) {
       askBeforeLogout({
@@ -184,11 +199,26 @@ const useLogout = () => {
     await finishLogout();
   };
 
+  const logout = async () => {
+    // 창은 포커스를 가져가지 않아, 창이 떠 있어도 메뉴 항목이 키보드로 다시 눌려요
+    if (isLoggingOut || hasDialog) return;
+
+    if (isRecordingFileUploading(useRecordingFileUploadStore.getState())) {
+      askBeforeLogout({
+        dialog: UPLOADING_FILE_DIALOG,
+        onConfirm: logoutAfterRecordingCheck,
+      });
+      return;
+    }
+
+    await logoutAfterRecordingCheck();
+  };
+
   return { logout, isLoggingOut };
 };
 
 /**
- * 로그아웃 전에 묻는 모달. 녹음 중 확인 창과 다른 곳 녹음 알림 창이 같은 모양이에요.
+ * 로그아웃 전에 묻는 모달. 녹음 중 확인 창, 다른 곳 녹음 알림 창, 올리는 중 확인 창이 같은 모양이에요.
  *
  * 확인 유형이라 바깥을 누르거나 ESC를 눌러도 [취소]와 같이 모달만 닫혀요.
  */
