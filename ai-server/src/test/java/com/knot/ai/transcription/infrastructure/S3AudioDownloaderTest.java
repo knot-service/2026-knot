@@ -64,7 +64,7 @@ class S3AudioDownloaderTest {
     @ParameterizedTest
     @ValueSource(strings = {"canonical", "metadataBeforeData", "metadataAfterData"})
     @DisplayName("PCM16 mono 16kHz WAV의 실제 바이트와 추가 chunk를 검증하고 저장한다")
-    void download_success_pcmWav(String layout) throws Exception {
+    void downloadWindow_success_pcmWav(String layout) throws Exception {
         // given
         StubConnection connection = new StubConnection();
         connection.contentType = "audio/wav";
@@ -74,7 +74,7 @@ class S3AudioDownloaderTest {
         S3AudioDownloader downloader = downloader(connection);
 
         // when
-        downloader.download(
+        downloader.downloadWindow(
                 DOWNLOAD_URL,
                 target
         );
@@ -91,7 +91,7 @@ class S3AudioDownloaderTest {
     @ValueSource(strings = {"mimeSpoof", "truncated", "riffLength", "sampleRate", "channels", "floatEncoding",
             "sampleWidth", "unalignedData", "trailingBytes", "truncatedChunk", "missingData"})
     @DisplayName("WAV MIME으로 선언해도 손상된 컨테이너와 잘못된 PCM 형식은 거부한다")
-    void download_failure_invalidWav(String defect) throws Exception {
+    void downloadWindow_failure_invalidWav(String defect) throws Exception {
         // given
         StubConnection connection = new StubConnection();
         connection.contentType = "audio/wav";
@@ -102,7 +102,7 @@ class S3AudioDownloaderTest {
         // when
         TranscriptionException exception = assertThrows(
                 TranscriptionException.class,
-                () -> downloader.download(
+                () -> downloader.downloadWindow(
                         DOWNLOAD_URL,
                         directory.resolve("input.wav")
                 )
@@ -114,6 +114,52 @@ class S3AudioDownloaderTest {
                 exception.getCode()
         );
         assertTrue(connection.disconnected.getCount() == 0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"audio/webm", "audio/wav", "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg",
+            "audio/flac"})
+    @DisplayName("녹음 전체 파일은 받는 형식이면 PCM WAV가 아니어도 그대로 내려받는다")
+    void download_success_uploadedFormats(String contentType) throws Exception {
+        // given
+        StubConnection connection = new StubConnection();
+        connection.contentType = contentType;
+        Path target = directory.resolve("input");
+
+        // when
+        downloader(connection).download(
+                DOWNLOAD_URL,
+                target
+        );
+
+        // then
+        assertArrayEquals(
+                connection.body,
+                Files.readAllBytes(target)
+        );
+    }
+
+    @Test
+    @DisplayName("구간 전사 입력은 WAV가 아니면 거부한다")
+    void downloadWindow_failure_notWav() throws Exception {
+        // given
+        StubConnection connection = new StubConnection();
+        connection.contentType = "audio/mpeg";
+
+        // when
+        TranscriptionException exception = assertThrows(
+                TranscriptionException.class,
+                () -> downloader(connection).downloadWindow(
+                        DOWNLOAD_URL,
+                        directory.resolve("input.wav")
+                )
+        );
+
+        // then
+        assertEquals(
+                "INVALID_AUDIO_METADATA",
+                exception.getCode()
+        );
     }
 
     @Test
