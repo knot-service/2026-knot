@@ -218,6 +218,42 @@ public enum RecordingErrorCode implements ErrorCode {
             "예약한 오디오 파일이 저장소에 올라가지 않았습니다"
     ),
 
+    UNSUPPORTED_AUDIO_FORMAT(
+            ErrorCategory.INVALID_INPUT,
+            "UNSUPPORTED_AUDIO_FORMAT",
+            "올릴 수 없는 파일 형식입니다"
+    ),
+
+    AUDIO_FILE_TOO_LARGE(
+            ErrorCategory.INVALID_INPUT,
+            "AUDIO_FILE_TOO_LARGE",
+            "500MB가 넘는 파일은 올릴 수 없습니다"
+    ),
+
+    AUDIO_FILE_TOO_LONG(
+            ErrorCategory.INVALID_INPUT,
+            "AUDIO_FILE_TOO_LONG",
+            "2시간이 넘는 파일은 올릴 수 없습니다"
+    ),
+
+    AUDIO_FILE_UNREADABLE(
+            ErrorCategory.INVALID_INPUT,
+            "AUDIO_FILE_UNREADABLE",
+            "파일에서 소리를 읽을 수 없습니다"
+    ),
+
+    RECORDING_FILE_UPLOAD_REQUEST_CONFLICT(
+            ErrorCategory.CONFLICT,
+            "RECORDING_FILE_UPLOAD_REQUEST_CONFLICT",
+            "파일 업로드 요청이 기존 요청과 다릅니다"
+    ),
+
+    RECORDING_FILE_UPLOAD_CLOSED(
+            ErrorCategory.CONFLICT,
+            "RECORDING_FILE_UPLOAD_CLOSED",
+            "이미 끝난 파일 업로드입니다"
+    ),
+
     AUDIO_STORAGE_UNAVAILABLE(
             ErrorCategory.INTERNAL_SERVER_ERROR,
             "AUDIO_STORAGE_UNAVAILABLE",
