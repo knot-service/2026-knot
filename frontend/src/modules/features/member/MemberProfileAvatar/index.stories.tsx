@@ -4,6 +4,7 @@ import { meResponse } from "@api/mock/responses/auth";
 import { DialogProvider } from "@provider/context/dialogContext";
 import { ToastProvider } from "@provider/context/toastContext";
 import { getRouterPath, PATH_ROUTE } from "@routes/PATH_ROUTE";
+import { useRecordingFileUploadStore } from "@store/recordingFileUploadStore";
 import { useRecordingStore } from "@store/recordingStore";
 import type { Meta, StoryObj } from "@storybook/react-webpack5";
 import { delay, http, HttpResponse } from "msw";
@@ -32,6 +33,7 @@ const respondNoRecording = http.get(
 /** 녹음을 처음 상태로 되돌려요. 녹음은 전역 저장소에 남아 스토리끼리 이어지기 때문이에요. */
 const resetRecording = () => {
   useRecordingStore.getState().discardRecording();
+  useRecordingFileUploadStore.getState().discard();
 };
 
 /** 프로필 사진을 눌러 메뉴를 열어요. 메뉴는 `body`에 그려져요 */
@@ -246,6 +248,19 @@ export const RecordingConfirm: Story = {
 export const RecordingElsewhere: Story = {
   parameters: {
     design: { type: "figma", url: `${FIGMA_URL}6063-53790` },
+  },
+  play: async ({ canvasElement }) => {
+    await pressLogout(canvasElement);
+  },
+};
+
+/** 녹음 파일을 올리는 중에 「로그아웃」을 누르면 뜨는 확인 창이에요. 확인하면 업로드를 취소하고 로그아웃해요. */
+export const UploadingFileConfirm: Story = {
+  beforeEach: () => {
+    useRecordingFileUploadStore.getState().begin({
+      workspaceId: 1,
+      file: new File([], "주간 회의.mp3"),
+    });
   },
   play: async ({ canvasElement }) => {
     await pressLogout(canvasElement);
