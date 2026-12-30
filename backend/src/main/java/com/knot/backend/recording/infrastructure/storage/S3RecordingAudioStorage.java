@@ -222,6 +222,45 @@ public class S3RecordingAudioStorage implements RecordingAudioStorage {
         }
     }
 
+    // 확인하는 동안 같은 key에 다른 파일이 올라와도 섞이지 않게 확인을 시작한 버전만 읽는다.
+    @Override
+    public byte[] readRange(
+            String storageKey,
+            String versionId,
+            long offset,
+            int byteCount
+    ) {
+        if (versionId == null || versionId.isBlank() || "null".equals(versionId)) {
+            throw new RecordingException(RecordingErrorCode.AUDIO_STORAGE_UNAVAILABLE);
+        }
+        String key = keyPrefix + storageKey;
+        try {
+            byte[] content = s3Client.getObjectAsBytes(
+                    GetObjectRequest.builder()
+                            .bucket(bucket)
+                            .key(key)
+                            .versionId(
+                                    versions.physical(
+                                            key,
+                                            versionId
+                                    )
+                            )
+                            .range("bytes=" + offset + "-" + (offset + byteCount - 1))
+                            .build()
+            )
+                    .asByteArrayUnsafe();
+            if (content.length != byteCount) {
+                throw new RecordingException(RecordingErrorCode.AUDIO_STORAGE_UNAVAILABLE);
+            }
+            return content;
+        } catch (SdkException exception) {
+            throw new RecordingException(
+                    RecordingErrorCode.AUDIO_STORAGE_UNAVAILABLE,
+                    exception
+            );
+        }
+    }
+
     @Override
     public void deleteRecordingPrefix(String storagePrefix) {
         if (storagePrefix == null || !storagePrefix.matches("recordings/[1-9][0-9]*/(chunks/)?")) {

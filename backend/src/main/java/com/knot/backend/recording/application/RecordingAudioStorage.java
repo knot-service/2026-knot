@@ -28,5 +28,12 @@ public interface RecordingAudioStorage {
 
     StoredAudioObject findStoredObject(String storageKey);
 
+    byte[] readRange(
+            String storageKey,
+            String versionId,
+            long offset,
+            int byteCount
+    );
+
     void deleteRecordingPrefix(String storagePrefix);
 }
