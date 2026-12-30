@@ -295,6 +295,43 @@ describe("RecordingHistoryCard", () => {
     expect(getCard()).toHaveAttribute("aria-busy", "true");
   });
 
+  describe("파일 올리기 (STT-R56)", () => {
+    const findUploadButton = async () => {
+      // 현재 녹음 조회까지 끝난 뒤의 모습을 봐요
+      await waitFor(() =>
+        expect(getCard()).not.toHaveAttribute("aria-busy", "true"),
+      );
+
+      return screen.getByRole("button", { name: "파일 올리기" });
+    };
+
+    it("[STT-R56] 진행 중인 내 녹음이 없으면 누를 수 있다", async () => {
+      respondNoCurrentRecording();
+      renderCard();
+
+      expect(await findUploadButton()).toBeEnabled();
+    });
+
+    it.each(["RECORDING", "PAUSED"] as const)(
+      "[STT-R56] 내 녹음이 %s이면 누를 수 없고 이유를 툴팁으로 알린다",
+      async (status) => {
+        mockServer.use(
+          http.get(CURRENT_URL, () =>
+            HttpResponse.json({ ...currentRecordingResponse, status }),
+          ),
+        );
+        renderCard();
+
+        const button = await findUploadButton();
+        await waitFor(() => expect(button).toBeDisabled());
+        expect(button).toHaveAttribute(
+          "title",
+          "녹음을 끝낸 뒤 올릴 수 있어요",
+        );
+      },
+    );
+  });
+
   describe("행 (STT-R32 · R51 · R34)", () => {
     it("녹음마다 한 행을 서버가 준 순서대로 두고, 제목에는 마우스를 올리면 볼 수 있는 전체 제목을 둔다", async () => {
       renderCard();
