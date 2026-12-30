@@ -200,6 +200,22 @@ export interface RecordingAudioUploadCompleteResponse {
   completedAt: string;
 }
 
+export interface RecordingFileUploadResponse {
+  uploadId: number;
+  /** 객체 저장소에 직접 PUT할 절대 URL */
+  uploadUrl: string;
+  /** ISO 8601 */
+  expiresAt: string;
+}
+
+export interface RecordingFileUploadCompleteResponse {
+  recordingId: number;
+  uploadId: number;
+  uploadStatus: "COMPLETED";
+  /** ISO 8601 */
+  completedAt: string;
+}
+
 /** PCM 조각 상태 */
 export type RecordingAudioChunkStatus = "RESERVED" | "VERIFIED";
 

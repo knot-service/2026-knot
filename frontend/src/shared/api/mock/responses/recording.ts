@@ -13,6 +13,8 @@ import type {
   RecordingAudioSaveResponse,
   RecordingAudioUploadCompleteResponse,
   RecordingAudioUploadUrlResponse,
+  RecordingFileUploadCompleteResponse,
+  RecordingFileUploadResponse,
   RecordingDetailEntry,
   RecordingDetailResponse,
   RecordingEndResponse,
@@ -334,6 +336,19 @@ export const recordingAudioUploadUrlResponse = {
   uploadUrl: `${MOCK_AUDIO_STORAGE_ORIGIN}/recordings/10/audio`,
   expiresAt: fromNow(5 * MINUTE),
 } satisfies RecordingAudioUploadUrlResponse;
+
+export const recordingFileUploadResponse = {
+  uploadId: 400,
+  uploadUrl: `${MOCK_AUDIO_STORAGE_ORIGIN}/recordings/file-uploads/400/audio`,
+  expiresAt: fromNow(60 * MINUTE),
+} satisfies RecordingFileUploadResponse;
+
+export const recordingFileUploadCompleteResponse = {
+  recordingId: 10,
+  uploadId: 400,
+  uploadStatus: "COMPLETED",
+  completedAt: fromNow(0),
+} satisfies RecordingFileUploadCompleteResponse;
 
 export const recordingAudioUploadCompleteResponse = {
   recordingId: 10,

@@ -49,6 +49,9 @@ import { meetingSummaryRetryHandlers } from "./api/v1/workspaces/[workspaceId]/r
 import { recordingTranscriptHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/transcript";
 import { recordingPauseHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/pause";
 import { recordingResumeHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/resume";
+import { recordingFileUploadsHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/fileUploads";
+import { recordingFileUploadHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/fileUploads/[uploadId]";
+import { recordingFileUploadCompleteHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/fileUploads/[uploadId]/complete";
 import { currentRecordingHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/current";
 import { teammateRecordingsHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/teammatesInProgress";
 import { feedbackRelayHandlers } from "./relay/f";
@@ -85,6 +88,9 @@ export const handlers = [
   ...recordingEndHandlers,
   ...recordingHeartbeatHandlers,
   ...recordingReconnectHandlers,
+  ...recordingFileUploadsHandlers,
+  ...recordingFileUploadHandlers,
+  ...recordingFileUploadCompleteHandlers,
   ...recordingAudioUploadUrlHandlers,
   ...recordingAudioUploadCompleteHandlers,
   ...recordingAudioChunksHandlers,
