@@ -21,5 +21,11 @@ public interface DocumentRepository {
             long memberId
     );
 
+    boolean updateTitle(
+            long workspaceId,
+            long documentId,
+            String title
+    );
+
     void flush();
 }
