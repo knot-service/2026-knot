@@ -1,5 +1,6 @@
 import { NO_DECISION_SENTENCE } from "@constants/document";
 import styled from "@emotion/styled";
+import RenameDocument from "@features/document/RenameDocument";
 import SourceRecording from "@features/document/SourceRecording";
 import useConfirmDocument from "@hooks/domain/document/useConfirmDocument";
 import Chip from "@primitives/ui/Chip";
@@ -26,6 +27,7 @@ import DocumentSkeleton from "./ui/DocumentSkeleton";
  *
  * 받은 문서 값을 그리기만 하면 되는 것(제목 · 날짜 · 녹음 길이 · 본문)은 여기서 직접 그려요.
  * 복사 버튼 · 확인 수 · 확인 버튼은 이 위젯의 부품(`ui/`)이고, 필요한 값과 동작을 여기서 넘겨줘요. 문서는 여기서 한 번만 조회해요.
+ * 제목 바로 옆의 연필 버튼으로 제목을 고쳐요. 본문은 읽기 전용이에요(TITLE-R2).
  * 복사 버튼은 제목과 같은 줄의 오른쪽 끝에 놓아요.
  * 본문 아래에는 이 문서를 만든 녹음을 카드로 두고, 누르면 그 녹음의 녹음 문서로 가요(DOC-R25). 어느 입구로 열었든 같아요.
  * 그 아래 줄의 오른쪽 끝에 확인 버튼을 놓아요. 같은 녹음의 문서를 넘기는 이전 · 다음은 없어요(DOC-R2).
@@ -78,7 +80,14 @@ export default function DocumentViewer() {
     <Container key={documentDetail.id} aria-labelledby={titleId}>
       <TitleBlock>
         <TitleRow>
-          <Title id={titleId}>{documentDetail.title}</Title>
+          <TitleGroup>
+            <Title id={titleId}>{documentDetail.title}</Title>
+            <RenameDocument
+              workspaceId={workspaceId}
+              documentId={documentId}
+              title={documentDetail.title}
+            />
+          </TitleGroup>
           <DocumentCopyButton
             title={documentDetail.title}
             content={documentDetail.content}
@@ -148,9 +157,17 @@ const TitleRow = styled.div`
   gap: 1rem; /* 16px */
 `;
 
+/** 제목 글자 바로 옆에 고치기 버튼을 붙이고, 남는 폭을 차지해 복사 버튼을 오른쪽 끝으로 밀어요 */
+const TitleGroup = styled.div`
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.25rem; /* 4px */
+  min-width: 0;
+`;
+
 /** 제목이 길면 버튼 자리를 남기고 줄을 바꿔요 */
 const Title = styled.h2`
-  flex: 1;
   min-width: 0;
   ${({ theme }) => theme.text.heading02};
   color: ${({ theme }) => theme.neutral[900]};

@@ -12,6 +12,7 @@ import {
  * - PUT /api/v1/workspaces/{workspaceId}/documents/{documentId}/confirmations/me
  * - GET /api/v1/workspaces/{workspaceId}/documents/{documentId}/transcript
  * - GET /api/v1/workspaces/{workspaceId}/document-recordings
+ * - PATCH /api/v1/workspaces/{workspaceId}/documents/{documentId}/title
  */
 
 /** 문서 상태. 확인 대상이 모두 확인하거나 제외되면 ARCHIVED로 바뀌어요 */
@@ -487,5 +488,41 @@ export class GetDocumentRecordingsResponseDto {
   constructor(raw: GetDocumentRecordingsResponseRaw) {
     this.items = raw.items.map((item) => new DocumentRecordingDto(item));
     this.nextCursor = raw.nextCursor;
+  }
+}
+
+// PATCH /api/v1/workspaces/{workspaceId}/documents/{documentId}/title
+
+/** 문서 제목 수정 시 앱이 넘기는 값 */
+export interface PatchDocumentTitleRequestInput {
+  title: string;
+}
+
+/** 문서 제목 수정 요청 본문 */
+export class PatchDocumentTitleRequestDto {
+  /** 새 제목. 서버가 앞뒤 공백을 빼고 이어진 공백을 한 칸으로 바꾼 뒤 1~100자인지 봐요 */
+  title: string;
+
+  constructor(input: PatchDocumentTitleRequestInput) {
+    this.title = input.title;
+  }
+}
+
+/** 문서 제목 수정의 서버 응답 모양 */
+export interface PatchDocumentTitleResponseRaw {
+  documentId: number;
+  title: string;
+}
+
+/** 문서 제목 수정 응답 */
+export class PatchDocumentTitleResponseDto {
+  /** 제목을 고친 문서 ID */
+  documentId: number;
+  /** 서버가 공백을 정리해 저장한 제목 */
+  title: string;
+
+  constructor(raw: PatchDocumentTitleResponseRaw) {
+    this.documentId = raw.documentId;
+    this.title = raw.title;
   }
 }

@@ -23,6 +23,7 @@ import {
  * - GET  /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/transcript
  * - GET  /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/audio-playback
  * - POST /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/meeting-summary/retry
+ * - PATCH /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/title
  */
 
 /**
@@ -239,5 +240,41 @@ export class PostMeetingSummaryRetryResponseDto {
   constructor(raw: PostMeetingSummaryRetryResponseRaw) {
     this.recordingId = raw.recordingId;
     this.meetingSummaryStatus = raw.meetingSummaryStatus;
+  }
+}
+
+// PATCH /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/title
+
+/** 녹음 제목 수정 시 앱이 넘기는 값 */
+export interface PatchRecordingTitleRequestInput {
+  title: string;
+}
+
+/** 녹음 제목 수정 요청 본문 */
+export class PatchRecordingTitleRequestDto {
+  /** 새 제목. 서버가 앞뒤 공백을 빼고 이어진 공백을 한 칸으로 바꾼 뒤 1~100자인지 봐요 */
+  title: string;
+
+  constructor(input: PatchRecordingTitleRequestInput) {
+    this.title = input.title;
+  }
+}
+
+/** 녹음 제목 수정의 서버 응답 모양 */
+export interface PatchRecordingTitleResponseRaw {
+  recordingId: number;
+  title: string;
+}
+
+/** 녹음 제목 수정 응답 */
+export class PatchRecordingTitleResponseDto {
+  /** 제목을 고친 녹음 ID */
+  recordingId: number;
+  /** 서버가 공백을 정리해 저장한 제목 */
+  title: string;
+
+  constructor(raw: PatchRecordingTitleResponseRaw) {
+    this.recordingId = raw.recordingId;
+    this.title = raw.title;
   }
 }
