@@ -19,6 +19,7 @@ import {
   recordingDocumentResponse,
 } from "@api/mock/responses/recordingDocument";
 import { mockServer } from "@api/mock/server";
+import { resetTitleMockState } from "@api/mock/state/title";
 import type { DocumentsResponse } from "@api/mock/types/document";
 import type { RecordingDocumentResponse } from "@api/mock/types/recordingDocument";
 import { TOAST_MESSAGES } from "@constants/toastMessages";
@@ -73,6 +74,9 @@ const DOCUMENTS_REQUEST = "*/api/v1/workspaces/:workspaceId/documents";
 const JOB_RETRY_REQUEST =
   "*/api/v1/workspaces/:workspaceId/document-generation-jobs/:jobId/retry";
 
+const RECORDING_TITLE_REQUEST = `${RECORDING_REQUEST}/title`;
+const RENAME_LABEL = "녹음 제목 고치기";
+const SAVE_FAILED_NOTICE = "제목을 저장하지 못했어요. 다시 시도해 주세요.";
 const COPIED_DURATION_MS = 3000;
 const RELATED_HEADING = "이 회의에서 나온 문서";
 const SUMMARY_DRAFTING = "회의 전체 요약을 만들고 있어요";
@@ -1958,4 +1962,140 @@ it("문서 생성 완료가 마지막 목록 조회 뒤에 도착해도 최종 �
       name: new RegExp(recordingDocuments[0].title),
     }),
   ).toBeInTheDocument();
+});
+
+describe("제목 고치기", () => {
+  beforeEach(() => resetTitleMockState());
+  afterEach(() => resetTitleMockState());
+
+  /** 연필 버튼을 눌러 지금 제목이 채워진 창을 열고, 입력란과 창을 돌려줘요 */
+  const openTitleForm = async () => {
+    await screen.findByRole("heading", { name: expectedRecording.title });
+    await click(screen.getByRole("button", { name: RENAME_LABEL }));
+    const dialog = screen.getByRole("dialog", { name: RENAME_LABEL });
+
+    return { dialog, input: within(dialog).getByLabelText("새 제목") };
+  };
+
+  const click = async (element: HTMLElement) => {
+    await act(async () => {
+      fireEvent.click(element);
+    });
+  };
+
+  const type = (input: HTMLElement, value: string) =>
+    fireEvent.change(input, { target: { value } });
+
+  it("[TITLE-R1, TITLE-R5] 연필 버튼으로 연 창에서 저장하면 창이 닫히고 새 제목이 바로 보인다", async () => {
+    renderViewer();
+    const { dialog, input } = await openTitleForm();
+    expect(input).toHaveValue(expectedRecording.title);
+
+    type(input, "  주간   회의 ");
+    await click(within(dialog).getByRole("button", { name: "저장" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "주간 회의" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: RENAME_LABEL })).toBeNull(),
+    );
+  });
+
+  it("[TITLE-R4] 빈 제목과 101자는 저장할 수 없다", async () => {
+    renderViewer();
+    const { dialog, input } = await openTitleForm();
+    const save = within(dialog).getByRole("button", { name: "저장" });
+
+    for (const invalid of ["   ", "가".repeat(101)]) {
+      type(input, invalid);
+      expect(save).toBeDisabled();
+      expect(input).toHaveAccessibleDescription(
+        "제목은 1~100자로 입력해 주세요.",
+      );
+    }
+
+    type(input, "가".repeat(100));
+    expect(save).toBeEnabled();
+  });
+
+  it("[TITLE-R5] 저장하는 동안에는 다시 저장하거나 닫을 수 없다", async () => {
+    let requestCount = 0;
+    mockServer.use(
+      http.patch(RECORDING_TITLE_REQUEST, async () => {
+        requestCount += 1;
+        await delay("infinite");
+      }),
+    );
+    renderViewer();
+    const { dialog, input } = await openTitleForm();
+
+    type(input, "주간 회의");
+    fireEvent.submit(dialog);
+    const saving = await within(dialog).findByRole("button", {
+      name: "저장 중",
+    });
+    fireEvent.submit(dialog);
+
+    expect(saving).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "취소" })).toBeDisabled();
+    await waitFor(() => expect(requestCount).toBe(1));
+  });
+
+  it("[TITLE-R5] 저장에 실패하면 기존 제목과 입력한 제목을 유지하고 다시 저장할 수 있다", async () => {
+    mockServer.use(
+      http.patch(
+        RECORDING_TITLE_REQUEST,
+        () => new HttpResponse(null, { status: 503 }),
+        { once: true },
+      ),
+    );
+    renderViewer();
+    const { dialog, input } = await openTitleForm();
+
+    type(input, "주간 회의");
+    await click(within(dialog).getByRole("button", { name: "저장" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      SAVE_FAILED_NOTICE,
+    );
+    expect(input).toHaveValue("주간 회의");
+    expect(
+      screen.getByRole("heading", { name: expectedRecording.title }),
+    ).toBeInTheDocument();
+
+    await click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(
+      await screen.findByRole("heading", { name: "주간 회의" }),
+    ).toBeInTheDocument();
+  });
+
+  it("[TITLE-R5] 취소하거나 제목을 바꾸지 않고 저장하면 요청하지 않는다", async () => {
+    const handleRequest = vi.fn();
+    mockServer.use(
+      http.patch(RECORDING_TITLE_REQUEST, () => {
+        handleRequest();
+        return HttpResponse.json({ recordingId: 1, title: "안 쓰는 제목" });
+      }),
+    );
+    renderViewer();
+    const first = await openTitleForm();
+    type(first.input, "버릴 제목");
+    await click(within(first.dialog).getByRole("button", { name: "취소" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: RENAME_LABEL })).toBeNull(),
+    );
+
+    const second = await openTitleForm();
+    expect(second.input).toHaveValue(expectedRecording.title);
+    await click(within(second.dialog).getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: RENAME_LABEL })).toBeNull(),
+    );
+
+    expect(handleRequest).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { name: expectedRecording.title }),
+    ).toBeInTheDocument();
+  });
 });
