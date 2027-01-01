@@ -84,8 +84,8 @@ public class HeadlessTranscriptionEngine implements TranscriptionEngine {
                 request.attemptId(),
                 TranscriptionErrorCode.DOWNLOAD_FAILED,
                 () -> {
-                    downloader.download(
-                            request.downloadUrl(),
+                    downloadSource(
+                            request,
                             source
                     );
                     return null;
@@ -364,6 +364,23 @@ public class HeadlessTranscriptionEngine implements TranscriptionEngine {
     private Path supervisor() {
         return properties.runnerDirectory()
                 .resolve("scripts/serverSupervisor.py");
+    }
+
+    private void downloadSource(
+            CreateTranscriptionCommand request,
+            Path source
+    ) throws IOException {
+        if (request.window() != null) {
+            downloader.downloadWindow(
+                    request.downloadUrl(),
+                    source
+            );
+            return;
+        }
+        downloader.download(
+                request.downloadUrl(),
+                source
+        );
     }
 
     private void validateProfile() {

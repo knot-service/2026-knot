@@ -132,6 +132,72 @@ class S3RecordingAudioStorageTest {
     }
 
     @Test
+    @DisplayName("확인할 파일은 지정한 버전에서 요청한 구간만 읽는다")
+    void readRange_success_versionedRange() {
+        // given
+        AtomicReference<String> range = new AtomicReference<>();
+        server.removeContext("/");
+        server.createContext(
+                "/",
+                exchange -> {
+                    lastQuery.set(
+                            exchange.getRequestURI()
+                                    .getRawQuery()
+                    );
+                    range.set(
+                            exchange.getRequestHeaders()
+                                    .getFirst("Range")
+                    );
+                    exchange.sendResponseHeaders(
+                            206,
+                            3
+                    );
+                    exchange.getResponseBody()
+                            .write(new byte[]{1, 2, 3});
+                    exchange.close();
+                }
+        );
+
+        // when
+        byte[] content = storage.readRange(
+                "recordings/7/key",
+                "version+one=",
+                10,
+                3
+        );
+
+        // then
+        assertThat(content).containsExactly(
+                1,
+                2,
+                3
+        );
+        assertThat(range.get()).isEqualTo("bytes=10-12");
+        assertThat(lastQuery.get()).contains("versionId=version%2Bone%3D");
+    }
+
+    @Test
+    @DisplayName("구간을 읽지 못하면 저장소 장애로 알린다")
+    void readRange_failure_storageUnavailable() {
+        // given
+        headStatus.set(500);
+
+        // when
+        Throwable thrown = catchThrowable(
+                () -> storage.readRange(
+                        "recordings/7/key",
+                        "version-1",
+                        0,
+                        3
+                )
+        );
+
+        // then
+        assertThat(thrown).extracting("errorCode")
+                .isEqualTo(RecordingErrorCode.AUDIO_STORAGE_UNAVAILABLE);
+    }
+
+    @Test
     @DisplayName("이관된 음성은 목적지 버전으로 HEAD와 GET을 서명하고 DB에 저장한 원본 버전은 유지한다")
     void presignMigratedPlayback(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("versions.tsv");

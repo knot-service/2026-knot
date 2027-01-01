@@ -30,6 +30,16 @@ public class UnconfiguredRecordingAudioStorage implements RecordingAudioStorage 
     }
 
     @Override
+    public byte[] readRange(
+            String storageKey,
+            String versionId,
+            long offset,
+            int byteCount
+    ) {
+        throw new RecordingException(RecordingErrorCode.AUDIO_STORAGE_UNAVAILABLE);
+    }
+
+    @Override
     public void deleteRecordingPrefix(String storagePrefix) {
         throw new RecordingException(RecordingErrorCode.AUDIO_STORAGE_UNAVAILABLE);
     }

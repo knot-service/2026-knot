@@ -473,9 +473,10 @@ class IncrementalTranscriptionWorkerTest {
         // when
         worker.dispatch();
         // then
+        // 선점 전 확인에서 한 번, 임대를 잃은 실행에서 한 번 부른다.
         verify(
                 state,
-                timeout(2000)
+                timeout(2000).times(2)
         ).expire(
                 1,
                 2

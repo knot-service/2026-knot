@@ -1,6 +1,7 @@
 package com.knot.backend.recording.infrastructure.persistence;
 
 import com.knot.backend.recording.domain.model.RecordingSession;
+import com.knot.backend.recording.domain.model.UploadedRecording;
 import com.knot.backend.recording.domain.repository.RecordingSessionRepository;
 import com.knot.backend.recording.domain.RecordingErrorCode;
 import com.knot.backend.recording.domain.RecordingException;
@@ -26,6 +27,18 @@ public class RecordingSessionRepositoryAdapter implements RecordingSessionReposi
         } catch (DataIntegrityViolationException exception) {
             throw translateIntegrityViolation(exception);
         }
+    }
+
+    @Override
+    public void createFromUploadedFile(UploadedRecording recording) {
+        recordingSessionJpaRepository.insertUploaded(
+                recording.recordingId(),
+                recording.workspaceId(),
+                recording.memberId(),
+                recording.startedAt(),
+                recording.endedAt(),
+                recording.durationMillis()
+        );
     }
 
     @Override

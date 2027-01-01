@@ -1,6 +1,7 @@
 package com.knot.backend.recording.domain.repository;
 
 import com.knot.backend.recording.domain.model.RecordingSession;
+import com.knot.backend.recording.domain.model.UploadedRecording;
 
 import java.time.Instant;
 import java.util.List;
@@ -10,6 +11,8 @@ import java.util.UUID;
 public interface RecordingSessionRepository {
 
     RecordingSession save(RecordingSession recordingSession);
+
+    void createFromUploadedFile(UploadedRecording recording);
 
     Optional<RecordingSession> findById(Long recordingSessionId);
 

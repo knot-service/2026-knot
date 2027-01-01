@@ -10,6 +10,7 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -22,6 +23,16 @@ public class S3AudioDownloader {
     private static final int CONNECT_TIMEOUT_MILLIS = 10_000;
     private static final int READ_TIMEOUT_MILLIS = 30_000;
     private static final int COPY_BUFFER_BYTES = 65_536;
+    private static final Set<String> RECORDING_CONTENT_TYPES = Set.of(
+            "audio/webm",
+            "audio/wav",
+            "audio/mpeg",
+            "audio/mp4",
+            "audio/aac",
+            "audio/ogg",
+            "audio/flac"
+    );
+    private static final Set<String> WINDOW_CONTENT_TYPES = Set.of("audio/wav");
 
     private final AiServerProperties properties;
     private final ConnectionFactory connections;
@@ -64,9 +75,50 @@ public class S3AudioDownloader {
         return uri;
     }
 
+    /**
+     * 녹음 전체 파일을 받는다. 사용자가 올린 파일은 형식이 다양하므로 소리를 읽을 수 있는지는 이어지는 FFmpeg 변환이 판정한다.
+     */
     public void download(
             String downloadUrl,
             Path target
+    ) throws IOException {
+        receive(
+                downloadUrl,
+                target,
+                RECORDING_CONTENT_TYPES
+        );
+    }
+
+    /**
+     * 서버가 조립한 구간 WAV를 받아 PCM16 mono 16kHz 형식을 확인한다.
+     */
+    public void downloadWindow(
+            String downloadUrl,
+            Path target
+    ) throws IOException {
+        long deadline = receive(
+                downloadUrl,
+                target,
+                WINDOW_CONTENT_TYPES
+        );
+        try {
+            new AudioInspector().readPcmDuration(
+                    target,
+                    () -> checkDeadline(deadline)
+            );
+        } catch (IOException exception) {
+            throw new TranscriptionException(
+                    TranscriptionErrorCode.DOWNLOAD_FAILED,
+                    exception
+            );
+        }
+        checkDeadline(deadline);
+    }
+
+    private long receive(
+            String downloadUrl,
+            Path target,
+            Set<String> contentTypes
     ) throws IOException {
         URI uri = validate(downloadUrl);
         long deadline = System.nanoTime() + properties.downloadTimeout()
@@ -99,7 +151,7 @@ public class S3AudioDownloader {
             }
             long contentLength = connection.getContentLengthLong();
             String contentType = connection.getContentType();
-            if ((!"audio/webm".equals(contentType) && !"audio/wav".equals(contentType)) || contentLength <= 0) {
+            if (contentType == null || !contentTypes.contains(contentType) || contentLength <= 0) {
                 throw new TranscriptionException(TranscriptionErrorCode.INVALID_AUDIO_METADATA);
             }
             if (contentLength > MAXIMUM_AUDIO_BYTES) {
@@ -127,13 +179,7 @@ public class S3AudioDownloader {
                     throw new TranscriptionException(TranscriptionErrorCode.INCOMPLETE_DOWNLOAD);
                 }
             }
-            if ("audio/wav".equals(contentType)) {
-                new AudioInspector().readPcmDuration(
-                        target,
-                        () -> checkDeadline(deadline)
-                );
-                checkDeadline(deadline);
-            }
+            return deadline;
         } catch (IOException exception) {
             checkDeadline(deadline);
             throw new TranscriptionException(

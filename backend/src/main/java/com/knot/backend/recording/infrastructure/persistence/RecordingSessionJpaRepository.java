@@ -10,9 +10,29 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 interface RecordingSessionJpaRepository extends JpaRepository<RecordingSession, Long> {
+
+    // 미리 받아 둔 번호로 만들어야 하므로 IDENTITY 열에 값을 직접 넣는다.
+    @Modifying
+    @Query(value = """
+            INSERT INTO recording_sessions (id, workspace_id, member_id, request_id, tab_id, control_token_hash,
+                status, audio_mode, started_at, ended_at, last_seen_at, accumulated_recording_millis)
+            OVERRIDING SYSTEM VALUE
+            VALUES (:recordingId, :workspaceId, :memberId, gen_random_uuid(), gen_random_uuid(),
+                encode(sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8')), 'hex'),
+                'ENDED', 'FINAL_WEBM_V1', :startedAt, :endedAt, :endedAt, :durationMillis)
+            """, nativeQuery = true)
+    void insertUploaded(
+            long recordingId,
+            long workspaceId,
+            long memberId,
+            Instant startedAt,
+            Instant endedAt,
+            long durationMillis
+    );
 
     @Query("select s.workspaceId from RecordingSession s where s.id = :recordingId")
     Optional<Long> findWorkspaceIdById(long recordingId);

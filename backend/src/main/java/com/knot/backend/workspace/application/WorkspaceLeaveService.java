@@ -1,6 +1,7 @@
 package com.knot.backend.workspace.application;
 
 import com.knot.backend.recording.application.RecordingAudioCleanupStateService;
+import com.knot.backend.recording.application.RecordingFileUploadDiscardService;
 
 import com.knot.backend.document.application.DocumentArchivalService;
 import com.knot.backend.recording.domain.model.RecordingSession;
@@ -31,6 +32,7 @@ public class WorkspaceLeaveService {
     private final DocumentArchivalService documentArchivalService;
     private final Clock clock;
     private final RecordingAudioCleanupStateService audioCleanup;
+    private final RecordingFileUploadDiscardService recordingFileUploadDiscardService;
 
     @Transactional
     public void leave(
@@ -314,6 +316,14 @@ public class WorkspaceLeaveService {
                 () -> audioCleanup.afterDeparture(
                         workspaceId,
                         memberId
+                )
+        );
+        log.runStep(
+                "discard_file_uploads",
+                () -> recordingFileUploadDiscardService.discardAfterDeparture(
+                        workspaceId,
+                        memberId,
+                        leftAt
                 )
         );
         log.runStep(
