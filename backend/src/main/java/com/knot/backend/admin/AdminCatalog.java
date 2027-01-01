@@ -115,12 +115,14 @@ class AdminCatalog {
     );
 
     private static final String RECORDINGS = """
-            SELECT s.id AS recording_id, t.title, m.id AS member_id, m.nickname, w.id AS workspace_id,
+            SELECT s.id AS recording_id, COALESCE(c.title, t.title) AS title, m.id AS member_id, m.nickname, w.id AS workspace_id,
                    w.name AS workspace_name, s.started_at, s.status
             %s
             JOIN members m ON m.id = s.member_id
             LEFT JOIN recording_title_generations t ON t.recording_id = s.id AND t.status = 'SUCCEEDED'
-            """.formatted(VISIBLE_RECORDINGS);
+            LEFT JOIN recording_custom_titles c ON c.recording_id = s.id
+            """
+            .formatted(VISIBLE_RECORDINGS);
 
     private <T> Page<T> page(
             JdbcClient.StatementSpec query,

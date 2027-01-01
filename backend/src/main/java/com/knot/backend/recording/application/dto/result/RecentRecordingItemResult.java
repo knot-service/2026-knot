@@ -15,12 +15,12 @@ public record RecentRecordingItemResult(
             Instant startedAt,
             long recordingDurationMillis,
             String starterNickname,
-            String publicAiTitle
+            String savedTitle
     ) {
         return new RecentRecordingItemResult(
                 recordingId,
                 RecordingTitle.display(
-                        publicAiTitle,
+                        savedTitle,
                         starterNickname
                 ),
                 startedAt,

@@ -30,14 +30,16 @@ public class RecentRecordingQueryAdapter implements RecentRecordingQuery {
             """;
     // 녹음 문서를 열 수 있는 녹음: Workspace의 음성 저장이 끝난 녹음이다.
     private static final String OPENABLE_CONDITION = "s.workspace_id = :workspaceId AND " + AUDIO_SAVED;
-    // AI 제목은 주제가 등록돼 NO_CONTENT가 아님이 정해진 녹음에만 공개한다. 목록과 녹음 문서가 같은 항목을 쓴다.
-    private static final String ITEM_SQL = "SELECT s.id, s.started_at, s.accumulated_recording_millis, m.nickname, g.title "
-            + OPENABLE_RECORDINGS + """
+    // AI 제목은 주제가 등록돼 NO_CONTENT가 아님이 정해진 녹음에만 공개한다. 사람이 고친 제목이 있으면 그 제목이 먼저다.
+    // 목록과 녹음 문서가 같은 항목을 쓴다.
+    private static final String ITEM_SQL = "SELECT s.id, s.started_at, s.accumulated_recording_millis, m.nickname, "
+            + "COALESCE(c.title, g.title) AS title " + OPENABLE_RECORDINGS + """
                     JOIN members m ON m.id = s.member_id
                     LEFT JOIN document_generation_batches b
                         ON b.recording_session_id = s.id AND b.topic_registration_state = 'TOPICS_REGISTERED'
                     LEFT JOIN recording_title_generations g
                         ON g.recording_id = s.id AND g.status = 'SUCCEEDED' AND b.id IS NOT NULL
+                    LEFT JOIN recording_custom_titles c ON c.recording_id = s.id
                     WHERE
                     """ + OPENABLE_CONDITION;
     private static final String PAGE_SQL = ITEM_SQL + """

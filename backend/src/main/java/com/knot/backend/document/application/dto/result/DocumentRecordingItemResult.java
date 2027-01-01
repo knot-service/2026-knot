@@ -17,13 +17,13 @@ public record DocumentRecordingItemResult(
             Instant startedAt,
             long recordingDurationMillis,
             String starterNickname,
-            String publicAiTitle,
+            String savedTitle,
             List<DocumentRecordingDocumentResult> documents
     ) {
         return new DocumentRecordingItemResult(
                 recordingId,
                 RecordingTitle.display(
-                        publicAiTitle,
+                        savedTitle,
                         starterNickname
                 ),
                 startedAt,
