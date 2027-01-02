@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
 import { documentRecordingsResponse } from "@api/mock/responses/document";
+import { withDocumentTitle, withRecordingTitle } from "@api/mock/state/title";
 import type { DocumentRecordingsResponse } from "@api/mock/types/document";
 
 /** 서버가 한 페이지에 주는 녹음 수. size를 받지 않고 고정이에요 */
@@ -30,7 +31,10 @@ const findDocumentRecordings = (cursor: string | null) => {
   const hasNextPage = end < items.length;
 
   return {
-    items: items.slice(start, end),
+    items: items.slice(start, end).map((item) => ({
+      ...withRecordingTitle(item),
+      documents: item.documents.map(withDocumentTitle),
+    })),
     nextCursor: hasNextPage ? String(items[end - 1].recordingId) : null,
   } satisfies DocumentRecordingsResponse;
 };

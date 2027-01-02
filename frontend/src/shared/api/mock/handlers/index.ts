@@ -18,6 +18,7 @@ import { documentsHandlers } from "./api/v1/workspaces/[workspaceId]/documents";
 import { documentHandlers } from "./api/v1/workspaces/[workspaceId]/documents/[documentId]";
 import { documentConfirmationsHandlers } from "./api/v1/workspaces/[workspaceId]/documents/[documentId]/confirmations";
 import { documentMyConfirmationHandlers } from "./api/v1/workspaces/[workspaceId]/documents/[documentId]/confirmations/me";
+import { documentTitleHandlers } from "./api/v1/workspaces/[workspaceId]/documents/[documentId]/title";
 import { documentTranscriptHandlers } from "./api/v1/workspaces/[workspaceId]/documents/[documentId]/transcript";
 import { workspaceInvitationHandlers } from "./api/v1/workspaces/[workspaceId]/invitation";
 import { workspaceInvitationsHandlers } from "./api/v1/workspaces/[workspaceId]/invitations";
@@ -46,6 +47,7 @@ import { recordingTranscriptionRetryHandlers } from "./api/v1/workspaces/[worksp
 import { recordingAudioPlaybackHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/audioPlayback";
 import { recordingDocumentHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/document";
 import { meetingSummaryRetryHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/meetingSummary/retry";
+import { recordingTitleHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/title";
 import { recordingTranscriptHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/transcript";
 import { recordingPauseHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/pause";
 import { recordingResumeHandlers } from "./api/v1/workspaces/[workspaceId]/recordings/[recordingId]/resume";
@@ -94,6 +96,7 @@ export const handlers = [
   ...recordingTranscriptionRetryHandlers,
   ...recordingDocumentHandlers,
   ...recordingTranscriptHandlers,
+  ...recordingTitleHandlers,
   ...recordingAudioPlaybackHandlers,
   ...meetingSummaryRetryHandlers,
   ...documentGenerationJobRetryHandlers,
@@ -103,6 +106,7 @@ export const handlers = [
   ...documentConfirmationsHandlers,
   ...documentMyConfirmationHandlers,
   ...documentTranscriptHandlers,
+  ...documentTitleHandlers,
   ...invitationAcceptHandlers,
   ...invitationPreviewHandlers,
   ...chatMessagesHandlers,

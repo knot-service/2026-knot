@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 
 import { recordingStartResponse } from "@api/mock/responses/recording";
 import { findRecordingHistoryItems } from "@api/mock/state/recording";
+import { withRecordingTitle } from "@api/mock/state/title";
 import type { RecordingsResponse } from "@api/mock/types/recording";
 
 /** 서버의 기본 페이지 크기 */
@@ -24,7 +25,7 @@ const findRecordingsPage = (cursor: string | null) => {
   const end = start + PAGE_SIZE;
 
   return {
-    items: items.slice(start, end),
+    items: items.slice(start, end).map(withRecordingTitle),
     nextCursor: end < items.length ? String(items[end - 1].recordingId) : null,
   } satisfies RecordingsResponse;
 };

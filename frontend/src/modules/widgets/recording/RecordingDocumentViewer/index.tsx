@@ -1,6 +1,7 @@
 import styled from "@emotion/styled";
 import MeetingDocumentList from "@features/document/MeetingDocumentList";
 import RecordingAudioPlayer from "@features/recording/RecordingAudioPlayer";
+import RenameRecording from "@features/recording/RenameRecording";
 import useRedirectToLoginOnUnauthorized from "@hooks/domain/auth/useRedirectToLoginOnUnauthorized";
 import useRecordingDocumentStatus from "@hooks/domain/recording/useRecordingDocumentStatus";
 import useRetryFailedRecording from "@hooks/domain/recording/useRetryFailedRecording";
@@ -94,7 +95,14 @@ export default function RecordingDocumentViewer() {
     <Container key={recordingId} aria-labelledby={titleId}>
       <TitleBlock>
         <TitleRow>
-          <Title id={titleId}>{title}</Title>
+          <TitleGroup>
+            <Title id={titleId}>{title}</Title>
+            <RenameRecording
+              workspaceId={workspaceId}
+              recordingId={recordingId}
+              title={title}
+            />
+          </TitleGroup>
           {copyableSummary !== null && (
             <RecordingDocumentCopyButton
               title={title}
@@ -171,9 +179,17 @@ const TitleRow = styled.div`
   min-height: 2.5rem; /* 40px, 복사 버튼이 없어도 같은 높이 */
 `;
 
+/** 제목 글자 바로 옆에 고치기 버튼을 붙이고, 남는 폭을 차지해 복사 버튼을 오른쪽 끝으로 밀어요 */
+const TitleGroup = styled.div`
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.25rem; /* 4px */
+  min-width: 0;
+`;
+
 /** 제목이 길면 버튼 자리를 남기고 줄을 바꿔요 */
 const Title = styled.h2`
-  flex: 1;
   min-width: 0;
   ${({ theme }) => theme.text.heading02};
   color: ${({ theme }) => theme.neutral[900]};

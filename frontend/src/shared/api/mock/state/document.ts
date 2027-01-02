@@ -5,6 +5,7 @@ import {
   documentsResponse,
   documentTranscriptsResponse,
 } from "@api/mock/responses/document";
+import { resetTitleMockState, withDocumentTitle } from "@api/mock/state/title";
 import type {
   DocumentConfirmationItem,
   DocumentConfirmationsResponse,
@@ -19,9 +20,10 @@ import type {
 // 기본 응답(responses)은 테스트의 기대값으로도 쓰여서 바꾸지 않고, 바뀐 것만 여기에 적어요
 const confirmedAtByDocumentId = new Map<number, string>();
 
-/** 확인을 누른 기록을 지워 기본 응답 상태로 되돌려요. 테스트와 스토리 사이에 불러요 */
+/** 확인을 누른 기록과 고친 제목을 지워 기본 응답 상태로 되돌려요. 테스트와 스토리 사이에 불러요 */
 export const resetDocumentMockState = () => {
   confirmedAtByDocumentId.clear();
+  resetTitleMockState();
 };
 
 // 서버 정렬(CONFIRMED → PENDING → EXCLUDED)
@@ -109,19 +111,23 @@ export const findDocuments = ({
 
   return {
     topics: isFiltered ? countTopics(items) : documentsResponse.topics,
-    items: items.slice(start, end),
+    items: items.slice(start, end).map(withDocumentTitle),
     nextCursor: hasNextPage ? String(items[end - 1].id) : null,
   } satisfies DocumentsResponse;
 };
 
-/** 문서 상세. 확인을 누른 문서는 내 상태와 집계를 바꿔서 돌려줘요 */
+/** 문서 상세. 확인을 누른 문서는 내 상태와 집계를, 제목을 고친 문서는 제목을 바꿔서 돌려줘요 */
 export const findDocumentDetail = (documentId: number) => {
   const document = documentDetailsResponse.find(({ id }) => id === documentId);
 
-  if (document === undefined || !isNewlyConfirmed(document)) return document;
+  if (document === undefined) return undefined;
+
+  const titled = withDocumentTitle(document);
+
+  if (!isNewlyConfirmed(document)) return titled;
 
   return {
-    ...document,
+    ...titled,
     ...confirmedFields(document),
   } satisfies DocumentDetailResponse;
 };
