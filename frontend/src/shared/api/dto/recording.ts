@@ -1,3 +1,5 @@
+import type { RecordingFileContentType } from "@/shared/types/recordingFileUpload";
+
 import type { RecordingTranscriptStatus } from "./recordingDocument";
 /**
  * 녹음 DTO
@@ -19,6 +21,8 @@ import type { RecordingTranscriptStatus } from "./recordingDocument";
  * - GET  /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/audio-save
  * - POST /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/audio-save/retry
  * - POST /api/v1/workspaces/{workspaceId}/recordings/{recordingId}/transcription/retry
+ * - POST /api/v1/workspaces/{workspaceId}/recordings/file-uploads
+ * - POST /api/v1/workspaces/{workspaceId}/recordings/file-uploads/{uploadId}/complete
  */
 
 /** 녹음 세션 상태. 시작·일시정지·재개·종료 응답과 녹음 상세 조회가 공유하는 서버 값. `DISCARDED`는 서버가 버린 녹음이에요 */
@@ -1224,5 +1228,86 @@ export class PatchSpeakerNameResponseDto {
     this.recordingId = raw.recordingId;
     this.speakerNumber = raw.speakerNumber;
     this.displayName = raw.displayName;
+  }
+}
+
+// POST /api/v1/workspaces/{workspaceId}/recordings/file-uploads
+
+/** 녹음 파일 업로드를 시작할 때 앱이 넘기는 값 */
+export interface PostRecordingFileUploadRequestInput {
+  requestId: string;
+  contentType: RecordingFileContentType;
+  contentLength: number;
+}
+
+/** 녹음 파일 업로드 시작 요청 본문 */
+export class PostRecordingFileUploadRequestDto {
+  /** 고른 파일마다 앱이 만드는 UUID. 같은 값으로 다시 보내면 같은 업로드의 주소를 새로 받아요 */
+  requestId: string;
+  /** 올릴 파일의 Content-Type. PUT 요청에도 같은 값을 보내야 해요 */
+  contentType: RecordingFileContentType;
+  /** 올릴 파일 크기(byte, 1 이상 524288000 이하) */
+  contentLength: number;
+
+  constructor({
+    requestId,
+    contentType,
+    contentLength,
+  }: PostRecordingFileUploadRequestInput) {
+    this.requestId = requestId;
+    this.contentType = contentType;
+    this.contentLength = contentLength;
+  }
+}
+
+/** 녹음 파일 업로드 시작의 서버 응답 모양 */
+export interface PostRecordingFileUploadResponseRaw {
+  uploadId: number;
+  uploadUrl: string;
+  expiresAt: string;
+}
+
+/** 녹음 파일 업로드 시작 응답. 새 업로드는 201, 같은 requestId의 주소 재발급은 200으로 같은 모양 */
+export class PostRecordingFileUploadResponseDto {
+  /** 업로드 ID. 완료 확인과 취소에 넘겨요 */
+  uploadId: number;
+  /** 객체 저장소에 직접 PUT할 Presigned URL(절대 URL) */
+  uploadUrl: string;
+  /** URL 만료 시각(ISO 8601). 지나면 같은 requestId로 다시 받아요 */
+  expiresAt: string;
+
+  constructor(raw: PostRecordingFileUploadResponseRaw) {
+    this.uploadId = raw.uploadId;
+    this.uploadUrl = raw.uploadUrl;
+    this.expiresAt = raw.expiresAt;
+  }
+}
+
+// POST /api/v1/workspaces/{workspaceId}/recordings/file-uploads/{uploadId}/complete
+
+/** 녹음 파일 업로드 완료 확인의 서버 응답 모양 */
+export interface PostRecordingFileUploadCompleteResponseRaw {
+  recordingId: number;
+  uploadId: number;
+  uploadStatus: "COMPLETED";
+  completedAt: string;
+}
+
+/** 녹음 파일 업로드 완료 확인 응답. 다시 불러도 처음 만든 녹음을 그대로 돌려줘요 */
+export class PostRecordingFileUploadCompleteResponseDto {
+  /** 올린 파일로 만든 녹음의 ID */
+  recordingId: number;
+  /** 업로드 ID */
+  uploadId: number;
+  /** 항상 `COMPLETED`. 전사 처리 상태와는 별개예요 */
+  uploadStatus: "COMPLETED";
+  /** 서버가 업로드 완료를 확정한 시각(ISO 8601) */
+  completedAt: string;
+
+  constructor(raw: PostRecordingFileUploadCompleteResponseRaw) {
+    this.recordingId = raw.recordingId;
+    this.uploadId = raw.uploadId;
+    this.uploadStatus = raw.uploadStatus;
+    this.completedAt = raw.completedAt;
   }
 }

@@ -3,5 +3,7 @@ allowBuilds:
   esbuild: true
   msw: false
   workerd: true
+minimumReleaseAgeExclude:
+  - '@vlmbuyd/arche@0.8.0'
 patchedDependencies:
   '@locator/babel-jsx@0.5.1': patches/@locator__babel-jsx@0.5.1.patch

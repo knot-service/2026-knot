@@ -10,6 +10,7 @@ import { DialogProvider, useDialog } from "@provider/context/dialogContext";
 import { ToastProvider } from "@provider/context/toastContext";
 import { theme } from "@provider/themeProvider";
 import { getRouterPath, PATH_ROUTE } from "@routes/PATH_ROUTE";
+import { useRecordingFileUploadStore } from "@store/recordingFileUploadStore";
 import { useRecordingStore } from "@store/recordingStore";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -59,6 +60,9 @@ const END_RECORDING_REQUEST =
 const CACHED_QUERY_KEY = ["cached"];
 const END_DIALOG_NAME = "녹음을 끝내고 로그아웃할까요?";
 const ELSEWHERE_DIALOG_NAME = "다른 곳에서 녹음 중이에요";
+const UPLOADING_DIALOG_NAME = "파일 올리기를 멈추고 로그아웃할까요?";
+const CANCEL_UPLOAD_REQUEST =
+  "*/api/v1/workspaces/:workspaceId/recordings/file-uploads/:uploadId";
 const DRAFT = { type: null, content: "앞 계정이 적던 내용" };
 const RETURN_PATH = "/invite/credential";
 const OTHER_DIALOG_NAME = "다른 화면이 띄운 창";
@@ -203,6 +207,7 @@ describe("MemberProfileAvatar", () => {
   afterEach(() => {
     // 전역 저장소라 테스트끼리 녹음이 새지 않도록 처음 상태로 되돌려요
     useRecordingStore.getState().discardRecording();
+    useRecordingFileUploadStore.getState().discard();
     clearRecordingStartProof();
     sessionStorage.clear();
     vi.mocked(captureAnalyticsEvent).mockClear();
@@ -879,5 +884,104 @@ describe("MemberProfileAvatar", () => {
         expect(logoutRequests.count).toBe(0);
       },
     );
+  });
+
+  describe("파일을 올리는 중의 로그아웃", () => {
+    /** 업로드 주소를 받아 저장소에 올리는 중인 것처럼 저장소를 채워요 */
+    const startUpload = () => {
+      const { begin, update } = useRecordingFileUploadStore.getState();
+      const controller = begin({
+        workspaceId: Number(WORKSPACE_ID),
+        file: new File(["소리"], "회의.mp3"),
+      }) as AbortController;
+      update(controller, { uploadId: 400 });
+
+      return controller;
+    };
+
+    /** 취소와 로그아웃 요청을 나간 순서대로 모아요 */
+    const collectOrder = (cancelStatus = 204) => {
+      const order: string[] = [];
+      mockServer.use(
+        http.delete(CANCEL_UPLOAD_REQUEST, () => {
+          order.push("업로드 취소");
+
+          return new HttpResponse(null, { status: cancelStatus });
+        }),
+        http.post(LOGOUT_REQUEST, () => {
+          order.push("로그아웃");
+
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+
+      return order;
+    };
+
+    it.each([
+      { result: "성공하면", cancelStatus: 204 },
+      { result: "실패해도", cancelStatus: 500 },
+    ])(
+      "[STT-R59] 업로드가 멈춘다고 묻고, 확인하면 업로드를 취소한 뒤 취소에 $result 로그아웃한다",
+      async ({ cancelStatus }) => {
+        const order = collectOrder(cancelStatus);
+        const controller = startUpload();
+        const { router } = renderAvatar();
+
+        pressLogout();
+        expect(
+          screen.getByRole("dialog", { name: UPLOADING_DIALOG_NAME }),
+        ).toBeInTheDocument();
+        expect(order).toEqual([]);
+        fireEvent.click(
+          screen.getByRole("button", { name: "멈추고 로그아웃" }),
+        );
+
+        await expectLoggedOut(router);
+        expect(order).toEqual(["업로드 취소", "로그아웃"]);
+        expect(controller.signal.aborted).toBe(true);
+        expect(useRecordingFileUploadStore.getState().status).toBe("idle");
+      },
+    );
+
+    it("[STT-R59] 「취소」를 누르면 창만 닫히고 업로드가 이어진다", () => {
+      const order = collectOrder();
+      const controller = startUpload();
+      renderAvatar();
+
+      pressLogout();
+      fireEvent.click(screen.getByRole("button", { name: "취소" }));
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(controller.signal.aborted).toBe(false);
+      expect(order).toEqual([]);
+    });
+
+    it("녹음도 하고 있으면 업로드를 멈출지 물은 뒤 녹음을 끝낼지도 묻는다", async () => {
+      await startRecording();
+      startUpload();
+      renderAvatar();
+
+      pressLogout();
+      fireEvent.click(screen.getByRole("button", { name: "멈추고 로그아웃" }));
+
+      expect(
+        await screen.findByRole("dialog", { name: END_DIALOG_NAME }),
+      ).toBeInTheDocument();
+      expect(useRecordingFileUploadStore.getState().status).toBe("uploading");
+    });
+
+    it("실패해 다시 시도를 기다리던 파일은 묻지 않고 비운다", async () => {
+      const controller = startUpload();
+      useRecordingFileUploadStore
+        .getState()
+        .fail(controller, { failReason: "network", retryFrom: "sameStep" });
+      const { router } = renderAvatar();
+
+      pressLogout();
+
+      await expectLoggedOut(router);
+      expect(useRecordingFileUploadStore.getState().file).toBeNull();
+    });
   });
 });
