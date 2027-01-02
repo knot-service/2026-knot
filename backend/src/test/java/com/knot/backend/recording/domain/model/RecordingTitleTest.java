@@ -87,4 +87,14 @@ class RecordingTitleTest {
         // then
         assertThat(title).isEqualTo("루덴스 님의 녹음");
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"가\u0000나", "가\u007f"})
+    @DisplayName("사람이 고친 제목에 제어문자가 있으면 거절한다")
+    void edit_fail_controlCharacter(String input) {
+        // when & then
+        assertThatThrownBy(() -> RecordingTitle.edit(input)).isInstanceOf(RecordingException.class)
+                .extracting("errorCode")
+                .isEqualTo(RecordingErrorCode.INVALID_RECORDING_TITLE);
+    }
 }

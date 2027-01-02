@@ -24,12 +24,21 @@ public final class RecordingTitle {
         return title;
     }
 
+    public static String edit(String input) {
+        String title = normalize(input);
+        if (title.chars()
+                .anyMatch(Character::isISOControl)) {
+            throw invalid();
+        }
+        return title;
+    }
+
     public static String display(
-            String aiTitle,
+            String savedTitle,
             String starterNickname
     ) {
-        if (aiTitle != null) {
-            return aiTitle;
+        if (savedTitle != null) {
+            return savedTitle;
         }
         return starterNickname + FALLBACK_SUFFIX;
     }

@@ -73,6 +73,11 @@ public enum DocumentErrorCode implements ErrorCode {
             "INVALID_PARAMETER",
             "요청 값이 올바르지 않습니다"
     ),
+    INVALID_DOCUMENT_TITLE(
+            ErrorCategory.INVALID_INPUT,
+            "INVALID_DOCUMENT_TITLE",
+            "문서 제목이 올바르지 않습니다"
+    ),
     DOCUMENT_NOT_FOUND(
             ErrorCategory.NOT_FOUND,
             "DOCUMENT_NOT_FOUND",

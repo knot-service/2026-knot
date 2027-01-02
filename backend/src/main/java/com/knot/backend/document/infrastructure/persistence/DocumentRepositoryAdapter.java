@@ -48,6 +48,19 @@ public class DocumentRepositoryAdapter implements DocumentRepository {
     }
 
     @Override
+    public boolean updateTitle(
+            long workspaceId,
+            long documentId,
+            String title
+    ) {
+        return repository.updateTitle(
+                workspaceId,
+                documentId,
+                title
+        ) == 1;
+    }
+
+    @Override
     public void flush() {
         repository.flush();
     }

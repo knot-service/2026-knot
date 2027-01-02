@@ -19,15 +19,17 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class DocumentRecordingListQueryAdapter implements DocumentRecordingListQuery {
     // Document가 하나 이상 있는 녹음만 시작 최신순으로 읽는다.
-    // AI 제목은 최근 녹음 목록과 같이 주제가 등록된 녹음의 성공한 제목만 공개한다.
+    // AI 제목은 최근 녹음 목록과 같이 주제가 등록된 녹음의 성공한 제목만 공개하고, 사람이 고친 제목이 먼저다.
     private static final String RECORDING_PAGE_SQL = """
-            SELECT s.id, s.started_at, s.accumulated_recording_millis, m.nickname, g.title
+            SELECT s.id, s.started_at, s.accumulated_recording_millis, m.nickname,
+                COALESCE(c.title, g.title) AS title
             FROM recording_sessions s
             JOIN members m ON m.id = s.member_id
             LEFT JOIN document_generation_batches b
                 ON b.recording_session_id = s.id AND b.topic_registration_state = 'TOPICS_REGISTERED'
             LEFT JOIN recording_title_generations g
                 ON g.recording_id = s.id AND g.status = 'SUCCEEDED' AND b.id IS NOT NULL
+            LEFT JOIN recording_custom_titles c ON c.recording_id = s.id
             WHERE s.workspace_id = :workspaceId
                 AND EXISTS (SELECT 1 FROM documents d WHERE d.recording_session_id = s.id)
                 AND (:afterCursor = FALSE OR s.started_at < :cursorStartedAt
@@ -171,7 +173,7 @@ public class DocumentRecordingListQueryAdapter implements DocumentRecordingListQ
             Instant startedAt,
             long recordingDurationMillis,
             String starterNickname,
-            String publicAiTitle
+            String savedTitle
     ) {
 
         private DocumentRecordingItemResult toResult(List<DocumentRecordingDocumentResult> documents) {
@@ -180,7 +182,7 @@ public class DocumentRecordingListQueryAdapter implements DocumentRecordingListQ
                     startedAt,
                     recordingDurationMillis,
                     starterNickname,
-                    publicAiTitle,
+                    savedTitle,
                     documents
             );
         }
